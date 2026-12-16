@@ -260,10 +260,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
           <div class="panel"><h3>Movimentos recebidos por dia</h3><div class="chart-box"><canvas id="dash-ch-dias"></canvas></div></div>
           <div class="panel"><h3>Movimentos com e sem erros</h3><div class="chart-box"><canvas id="dash-ch-pizza"></canvas></div></div>
         </div>
-        <div class="grid2">
-          <div class="panel"><h3>Comparativo com o período anterior</h3><div id="dash-comp"></div></div>
-          <div class="panel"><h3>Colaboradores responsáveis pelo recebimento</h3><div id="dash-colabs"></div></div>
-        </div>
+        <div class="panel"><h3>Colaboradores responsáveis pelo recebimento</h3><div id="dash-colabs"></div></div>
         <div class="panel"><h3>Pendências</h3><div id="dash-alertas"></div></div>
       </section>
 
@@ -446,7 +443,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-16.5';
+const APP_VERSAO = '2026-12-16.6';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
@@ -765,7 +762,7 @@ function renderDashboard(){
   const per = lerPeriodo('dash');
   const movs = movsNoPeriodo(per);
   const c = calcular(movs);
-  const ant = periodoAnterior(per); const ca = ant ? calcular(movsNoPeriodo(ant)) : null;
+
   const topColab = (()=>{ const m={}; movs.forEach(x=>m[x.colaborador]=(m[x.colaborador]||0)+1); const o=Object.entries(m).sort((a,b)=>b[1]-a[1]); return o.length? o[0] : null; })();
   $('#dash-cards').innerHTML = [
     card('Movimentos recebidos', c.total, `${c.finalizados} finalizados · ${c.andamento} em andamento`),
@@ -782,21 +779,6 @@ function renderDashboard(){
   ].join('');
   barrasPorDia('dash-ch-dias', per, movs, false);
   pizzaErros('dash-ch-pizza', c);
-  // comparativo
-  if(!ca){ $('#dash-comp').innerHTML = '<div class="vazio">Escolha Dia, Semana, Mês, Ano ou Período personalizado para comparar com o período anterior.</div>'; }
-  else {
-    const linhas = [
-      ['Movimentos finalizados', c.finalizados, ca.finalizados, v=>v, false],
-      ['Produtividade por hora', c.porHora, ca.porHora, v=>fmtNum(v,2), false],
-      ['Tempo médio por movimento', c.tempoMedio||0, ca.tempoMedio||0, v=>fmtMin(v), true],
-      ['Média diária', c.mediaDiaria, ca.mediaDiaria, v=>fmtNum(v,1), false],
-      ['% de movimentos com erros', c.pctErro, ca.pctErro, v=>fmtPct(v), true],
-      ['Ocorrências de erro', c.ocorrencias, ca.ocorrencias, v=>v, true],
-    ];
-    $('#dash-comp').innerHTML = `<div class="tabela-wrap"><table class="tab"><tr><th>Indicador</th><th class="num">Período atual</th><th class="num">Período anterior</th><th class="num">Variação</th></tr>
-      ${linhas.map(l=>`<tr><td>${l[0]}</td><td class="num"><b>${l[3](l[1])}</b></td><td class="num">${l[3](l[2])}</td><td class="num">${variacao(l[1],l[2],l[4])}</td></tr>`).join('')}</table></div>
-      <div class="neutro" style="font-size:12px;margin-top:6px">Período anterior: ${fmtData(ant.ini)} a ${fmtData(addDias(ant.fim,-1))}</div>`;
-  }
   // colaboradores
   const porColab = {};
   for(const m of movs){ const k=m.colaborador; const o=porColab[k] ||= {fin:0,and:0,tempo:0,erros:0}; if(m.status==='finalizado'){o.fin++; o.tempo+=duracaoMin(m);} else o.and++; if(errosDe(m).length) o.erros++; }
