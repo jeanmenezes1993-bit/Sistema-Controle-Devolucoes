@@ -1,10 +1,12 @@
 ﻿-- =====================================================================
--- Controle de DevoluÃ§Ãµes ao Estoque â€” estrutura do banco (Supabase)
--- JÃ¡ aplicado em 2026-12-16 no projeto "Sistema AnÃ¡lise G5 - Processamento - Pautas"
--- (ref dsxotthnlhlsblorlvxe) como a migraÃ§Ã£o "devolucoes_schema_inicial".
--- Tudo fica na pasta (schema) "devolucoes"; nada no schema public Ã© tocado.
--- Depois de rodar, liberar o schema em Settings â†’ API â†’ Exposed schemas
--- (ACRESCENTAR "devolucoes", mantendo "public" na lista).
+-- Controle de Devoluções ao Estoque — estrutura do banco (Supabase)
+-- Já aplicado em 2026-12-16 no projeto "Sistema Análise G5 - Processamento - Pautas"
+-- (ref dsxotthnlhlsblorlvxe) pelas migrações "devolucoes_schema_inicial" e
+-- "devolucoes_status_excluido".
+-- Tudo fica na pasta (schema) "devolucoes"; nada no schema public é tocado.
+-- Depois de rodar, liberar o schema em Settings → Data API → Exposed schemas
+-- (ACRESCENTAR "devolucoes", mantendo "public" na lista). Não marcar as tabelas
+-- em "Exposed tables": isso daria acesso geral, inclusive para apagar.
 -- =====================================================================
 
 create schema if not exists devolucoes;
@@ -18,6 +20,7 @@ create table if not exists devolucoes.movimentos (
   colaborador text not null,
   quantidade integer,
   observacoes text,
+  -- "excluido" = removido pelo botão Excluir (fica guardado para auditoria); "cancelado" = valor antigo equivalente
   status text not null default 'andamento' check (status in ('andamento','finalizado','cancelado','excluido')),
   criado_em timestamptz not null default now(),
   criado_por text,
@@ -25,10 +28,11 @@ create table if not exists devolucoes.movimentos (
   atualizado_por text,
   finalizado_em timestamptz,
   finalizado_por text,
-  cancelado_motivo text
+  cancelado_motivo text      -- motivo da exclusão
 );
--- impede nÃºmero de movimento duplicado (ignora maiÃºsculas e espaÃ§os nas pontas)
-create unique index if not exists movimentos_numero_uk on devolucoes.movimentos (upper(trim(numero)));
+-- impede número de movimento duplicado entre os ativos (ignora maiúsculas e espaços);
+-- um movimento excluído libera o número para ser cadastrado de novo
+create unique index if not exists movimentos_numero_uk on devolucoes.movimentos (upper(trim(numero))) where status not in ('excluido','cancelado');
 
 create table if not exists devolucoes.erros (
   id uuid primary key default gen_random_uuid(),
@@ -79,7 +83,7 @@ create table if not exists devolucoes.config (
   atualizado_em timestamptz not null default now()
 );
 
--- acesso: sÃ³ usuÃ¡rios logados; sem DELETE em nada; auditoria sÃ³ leitura e inclusÃ£o
+-- acesso: só usuários logados; sem DELETE em nada; auditoria só leitura e inclusão
 grant usage on schema devolucoes to authenticated;
 grant select, insert, update on devolucoes.movimentos, devolucoes.erros, devolucoes.relatorios, devolucoes.config to authenticated;
 grant select, insert on devolucoes.auditoria to authenticated;
