@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Devoluções ao Estoque</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --azul:#0f2a4a; --azul2:#1d4e89; --azul3:#e8eef7; --bg:#f3f5f8; --branco:#fff;
+  --cinza:#6b7685; --cinza2:#d9dee6; --cinza3:#eef1f5; --texto:#1c2533;
+  --verde:#1e9e5a; --verde-bg:#e4f5ec; --vermelho:#d23c3c; --vermelho-bg:#fbe7e7;
+  --laranja:#e8890c; --laranja-bg:#fdf0dd; --raio:10px; --sombra:0 1px 3px rgba(15,42,74,.08),0 4px 14px rgba(15,42,74,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--texto);font-size:14px}
+button{font-family:inherit}
+a{color:var(--azul2)}
+/* ---------- layout ---------- */
+#app{display:none;min-height:100%}
+aside{position:fixed;inset:0 auto 0 0;width:240px;background:var(--azul);color:#fff;display:flex;flex-direction:column;z-index:30;transition:transform .2s}
+.brand{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.brand b{display:block;font-size:16px;letter-spacing:.3px}
+.brand span{font-size:12px;opacity:.7}
+nav{flex:1;padding:10px 8px;overflow:auto}
+nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#c9d6e8;text-decoration:none;font-size:14px;margin-bottom:2px;cursor:pointer}
+nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+nav a.ativo{background:var(--azul2);color:#fff}
+nav a .n{width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:12px;flex:none}
+nav a .badge{margin-left:auto;background:var(--laranja);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
+nav a .badge.vermelho{background:var(--vermelho)}
+.aside-foot{padding:12px 18px;font-size:12px;opacity:.75;border-top:1px solid rgba(255,255,255,.1)}
+main{margin-left:240px;padding:0 0 40px}
+.topbar{position:sticky;top:0;z-index:20;background:var(--branco);border-bottom:1px solid var(--cinza2);display:flex;align-items:center;gap:12px;padding:10px 24px}
+.topbar h2{margin:0;font-size:17px;color:var(--azul)}
+.topbar .esp{flex:1}
+.user-chip{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--cinza)}
+.user-chip b{color:var(--texto)}
+.modo{font-size:11px;padding:3px 8px;border-radius:10px;font-weight:600}
+.modo.local{background:var(--laranja-bg);color:#9a5a05}
+.modo.nuvem{background:var(--verde-bg);color:#136b3c}
+#menuBtn{display:none;border:0;background:var(--azul3);color:var(--azul);border-radius:8px;width:36px;height:36px;font-size:18px;cursor:pointer}
+.conteudo{padding:20px 24px;max-width:1500px}
+.page{display:none}
+.page.ativa{display:block}
+.page-head{margin-bottom:14px}
+.page-head h1{margin:0 0 4px;font-size:22px;color:var(--azul)}
+.page-head p{margin:0;color:var(--cinza)}
+/* ---------- componentes ---------- */
+.panel{background:var(--branco);border-radius:var(--raio);box-shadow:var(--sombra);padding:16px 18px;margin-bottom:16px;min-width:0}
+.panel h3{margin:0 0 12px;font-size:15px;color:var(--azul);display:flex;align-items:center;gap:8px}
+.panel h3 .acoes{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid2>.panel,.grid3>.panel{margin-bottom:0}
+.grid2,.grid3{margin-bottom:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--branco);border-radius:var(--raio);box-shadow:var(--sombra);padding:14px 16px;border-left:4px solid var(--azul2);min-width:0}
+.card .rot{font-size:12px;color:var(--cinza);text-transform:uppercase;letter-spacing:.4px}
+.card .val{font-size:24px;font-weight:700;color:var(--azul);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .sub{font-size:12px;color:var(--cinza);margin-top:2px}
+.card.verde{border-left-color:var(--verde)} .card.verde .val{color:var(--verde)}
+.card.vermelho{border-left-color:var(--vermelho)} .card.vermelho .val{color:var(--vermelho)}
+.card.laranja{border-left-color:var(--laranja)} .card.laranja .val{color:var(--laranja)}
+.chart-box{position:relative;height:280px}
+.chart-box.baixo{height:230px}
+.filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:var(--branco);border-radius:var(--raio);box-shadow:var(--sombra);padding:12px 16px;margin-bottom:16px}
+.filtros label{display:flex;flex-direction:column;font-size:12px;color:var(--cinza);gap:4px}
+.filtros .periodo-txt{margin-left:auto;font-size:13px;color:var(--azul);font-weight:600;align-self:center}
+input,select,textarea{font-family:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--cinza2);border-radius:8px;background:#fff;color:var(--texto);min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid #9db8dc;border-color:var(--azul2)}
+textarea{resize:vertical;min-height:64px}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 14px}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#3b4656;font-weight:600}
+.form label small{font-weight:400;color:var(--cinza)}
+.form .full{grid-column:1/-1}
+.form .meia{grid-column:span 2}
+.req::after{content:" *";color:var(--vermelho)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btn{border:0;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer;background:var(--cinza3);color:var(--azul);display:inline-flex;align-items:center;gap:6px}
+.btn:hover{filter:brightness(.96)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.prim{background:var(--azul2);color:#fff}
+.btn.verde{background:var(--verde);color:#fff}
+.btn.vermelho{background:var(--vermelho);color:#fff}
+.btn.laranja{background:var(--laranja);color:#fff}
+.btn.grande{padding:13px 22px;font-size:15px;letter-spacing:.3px}
+.btn.peq{padding:5px 10px;font-size:12px}
+.aviso{padding:10px 12px;border-radius:8px;font-size:13px;margin-top:6px}
+.aviso.ok{background:var(--verde-bg);color:#136b3c}
+.aviso.erro{background:var(--vermelho-bg);color:#9b2020}
+.aviso.alerta{background:var(--laranja-bg);color:#8a5205}
+.aviso.info{background:var(--azul3);color:var(--azul)}
+.tabela-wrap{overflow:auto;max-width:100%}
+table.tab{width:100%;border-collapse:collapse;font-size:13px}
+table.tab th{background:var(--cinza3);color:#3b4656;text-align:left;padding:8px 10px;font-weight:600;white-space:nowrap;position:sticky;top:0}
+table.tab td{padding:8px 10px;border-bottom:1px solid var(--cinza3);vertical-align:top}
+table.tab tr.click{cursor:pointer}
+table.tab tr.click:hover td{background:#f7f9fc}
+table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
+.tag{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.fin{background:var(--verde-bg);color:#136b3c}
+.tag.and{background:var(--laranja-bg);color:#8a5205}
+.tag.atr{background:var(--vermelho-bg);color:#9b2020}
+.tag.can{background:var(--cinza3);color:var(--cinza)}
+.tag.err{background:var(--vermelho-bg);color:#9b2020}
+.tag.ok{background:var(--verde-bg);color:#136b3c}
+.vazio{padding:24px;text-align:center;color:var(--cinza)}
+.check-grid{display:flex;flex-wrap:wrap;gap:8px}
+.check-grid label{flex-direction:row;align-items:center;gap:6px;font-weight:500;background:var(--cinza3);padding:8px 12px;border-radius:8px;cursor:pointer}
+.check-grid input{width:16px;height:16px}
+.sobe{color:var(--verde);font-weight:600}
+.desce{color:var(--vermelho);font-weight:600}
+.neutro{color:var(--cinza)}
+/* andamento */
+.and-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.and-card{background:#fff;border-radius:var(--raio);box-shadow:var(--sombra);padding:16px;border-top:4px solid var(--laranja)}
+.and-card.atrasado{border-top-color:var(--vermelho)}
+.and-card .topo{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.and-card .nr{font-size:18px;font-weight:700;color:var(--azul)}
+.and-card .timer{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;margin:10px 0 6px;color:var(--laranja)}
+.and-card.atrasado .timer{color:var(--vermelho)}
+.and-card .info{font-size:13px;color:var(--cinza);line-height:1.6}
+/* heatmap */
+.heat{border-collapse:separate;border-spacing:3px;font-size:12px;width:100%}
+.heat th{font-weight:600;color:var(--cinza);padding:2px 4px;white-space:nowrap}
+.heat td{text-align:center;border-radius:5px;padding:8px 2px;min-width:30px;font-weight:600}
+.heat td.tot{background:none;color:var(--azul)}
+.heat-leg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--cinza);margin-top:8px}
+.heat-leg .esc{height:10px;width:160px;border-radius:5px;background:linear-gradient(90deg,#eef2f8,#1d4e89,#0f2a4a)}
+.insights{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:12px}
+.insights div{background:var(--cinza3);border-radius:8px;padding:10px 12px;font-size:13px}
+.insights b{display:block;color:var(--azul);font-size:15px;margin-top:2px}
+.resumo-txt{line-height:1.7;font-size:14px}
+.resumo-txt li{margin-bottom:4px}
+/* modal */
+.modal-fundo{position:fixed;inset:0;background:rgba(10,25,45,.5);z-index:50;display:none;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto}
+.modal-fundo.aberto{display:flex}
+.modal{background:#fff;border-radius:12px;width:100%;max-width:760px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.modal.largo{max-width:1000px}
+.modal-head{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--cinza2)}
+.modal-head h3{margin:0;font-size:16px;color:var(--azul);flex:1}
+.modal-head button{border:0;background:none;font-size:22px;cursor:pointer;color:var(--cinza)}
+.modal-body{padding:16px 18px}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--cinza2);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+/* toast */
+#toast{position:fixed;bottom:20px;right:20px;z-index:60;display:flex;flex-direction:column;gap:8px}
+#toast div{background:var(--azul);color:#fff;padding:11px 16px;border-radius:8px;box-shadow:var(--sombra);font-size:14px;max-width:360px}
+#toast div.erro{background:var(--vermelho)}
+#toast div.ok{background:var(--verde)}
+/* login */
+#login{display:none;min-height:100%;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--azul),var(--azul2))}
+#login .box{background:#fff;border-radius:14px;padding:30px;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#login h1{margin:0 0 4px;color:var(--azul);font-size:20px}
+#login p{margin:0 0 18px;color:var(--cinza)}
+#login label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;margin-bottom:12px}
+/* relatório */
+.rel{background:#fff;color:#1c2533;font-size:13px}
+.rel-head{background:var(--azul);color:#fff;border-radius:10px 10px 0 0;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rel-head .t{font-size:18px;font-weight:700}
+.rel-head .s{font-size:13px;opacity:.8;margin-top:2px}
+.rel-status{padding:6px 14px;border-radius:16px;font-weight:700;font-size:13px;background:#fff}
+.rel-body{border:1px solid var(--cinza2);border-top:0;border-radius:0 0 10px 10px;padding:18px 22px}
+.rel-sec{margin-bottom:18px;break-inside:avoid}
+.rel-sec h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--azul2);border-bottom:2px solid var(--azul3);padding-bottom:5px}
+.kv{width:100%;border-collapse:collapse}
+.kv td{padding:6px 8px;border-bottom:1px solid var(--cinza3)}
+.kv td:first-child{color:var(--cinza);width:42%}
+.kv td:last-child{font-weight:600}
+.rel-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.rel-kpis div{border:1px solid var(--cinza2);border-radius:8px;padding:10px 12px}
+.rel-kpis span{font-size:11px;color:var(--cinza);text-transform:uppercase}
+.rel-kpis b{display:block;font-size:19px;color:var(--azul);margin-top:3px}
+.rel-foot{font-size:11px;color:var(--cinza);text-align:right;margin-top:10px}
+.rel-charts{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:16px}
+.rel-charts .cb{position:relative;height:230px;border:1px solid var(--cinza2);border-radius:8px;padding:8px}
+.audit-item{border-left:3px solid var(--azul2);padding:6px 10px;margin-bottom:8px;background:#f8fafc;border-radius:0 6px 6px 0;font-size:13px}
+.audit-item .q{color:var(--cinza);font-size:12px}
+.audit-item ul{margin:4px 0 0;padding-left:18px}
+/* responsivo */
+@media (max-width:1100px){.grid3{grid-template-columns:1fr 1fr}.form{grid-template-columns:repeat(2,1fr)}.rel-kpis{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:900px){
+  aside{transform:translateX(-100%)} aside.aberto{transform:none;box-shadow:0 0 40px rgba(0,0,0,.4)}
+  main{margin-left:0} #menuBtn{display:block}
+  .grid2,.grid3,.rel-charts{grid-template-columns:1fr}
+  .conteudo{padding:14px} .topbar{padding:10px 14px}
+  .user-chip .nome-lbl{display:none}
+}
+@media (max-width:560px){.topbar h2{font-size:14px;line-height:1.2}.topbar .modo{display:none}.form{grid-template-columns:1fr}.form .meia{grid-column:auto}.card .val{font-size:20px}.filtros label{flex:1 1 140px}}
+/* impressão */
+@media print{
+  body.imprimindo *{visibility:hidden}
+  body.imprimindo .alvo-impressao,body.imprimindo .alvo-impressao *{visibility:visible}
+  body.imprimindo .alvo-impressao{position:absolute;left:0;top:0;width:100%}
+  body.imprimindo .modal-fundo{position:static;padding:0;overflow:visible}
+  body.imprimindo aside,body.imprimindo .topbar{display:none}
+  body.imprimindo main{margin:0}
+  .rel-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{margin:12mm}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN (modo nuvem) ================= -->
+<div id="login">
+  <form class="box" id="loginForm">
+    <h1>Controle de Devoluções</h1>
+    <p>Recebimento de devoluções ao estoque</p>
+    <label>Usuário <input id="lgUser" autocomplete="username" required></label>
+    <label>Senha <input id="lgSenha" type="password" autocomplete="current-password" required></label>
+    <button class="btn prim grande" style="width:100%;justify-content:center">Entrar</button>
+    <div id="lgMsg"></div>
+  </form>
+</div>
+
+<!-- ================= APLICAÇÃO ================= -->
+<div id="app">
+  <aside id="aside">
+    <div class="brand"><b>Controle de Devoluções</b><span>Recebimento ao estoque</span></div>
+    <nav id="nav">
+      <a data-pg="dashboard"><span class="n">1</span>Dashboard</a>
+      <a data-pg="cadastro"><span class="n">2</span>Cadastro de Movimentos</a>
+      <a data-pg="andamento"><span class="n">3</span>Recebimento em Andamento<span class="badge" id="bdgAnd" style="display:none"></span></a>
+      <a data-pg="erros"><span class="n">4</span>Controle de Erros</a>
+      <a data-pg="produtividade"><span class="n">5</span>Produtividade</a>
+      <a data-pg="relatorios"><span class="n">6</span>Relatórios para Diretoria</a>
+      <a data-pg="historico"><span class="n">7</span>Histórico de Movimentos</a>
+      <a data-pg="config"><span class="n">8</span>Configurações</a>
+    </nav>
+    <div class="aside-foot" id="versaoTxt"></div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <button id="menuBtn" aria-label="Menu">☰</button>
+      <h2 id="tituloPg">Dashboard</h2>
+      <div class="esp"></div>
+      <span class="modo" id="modoTag"></span>
+      <div class="user-chip"><span class="nome-lbl">Usuário:</span> <b id="userNome">—</b> <button class="btn peq" id="trocarUser">Trocar</button></div>
+    </div>
+
+    <div class="conteudo">
+
+      <!-- 1 DASHBOARD -->
+      <section class="page" id="pg-dashboard">
+        <div class="page-head"><h1>Dashboard</h1><p>Indicadores do recebimento de devoluções, calculados a partir dos movimentos cadastrados.</p></div>
+        <div class="filtros" id="f-dash"></div>
+        <div class="cards" id="dash-cards"></div>
+        <div class="grid2">
+          <div class="panel"><h3>Movimentos recebidos por dia</h3><div class="chart-box"><canvas id="dash-ch-dias"></canvas></div></div>
+          <div class="panel"><h3>Movimentos com e sem erros</h3><div class="chart-box"><canvas id="dash-ch-pizza"></canvas></div></div>
+        </div>
+        <div class="grid2">
+          <div class="panel"><h3>Comparativo com o período anterior</h3><div id="dash-comp"></div></div>
+          <div class="panel"><h3>Colaboradores responsáveis pelo recebimento</h3><div id="dash-colabs"></div></div>
+        </div>
+        <div class="panel"><h3>Pendências</h3><div id="dash-alertas"></div></div>
+      </section>
+
+      <!-- 2 CADASTRO -->
+      <section class="page" id="pg-cadastro">
+        <div class="page-head"><h1>Cadastro de Movimentos</h1><p>Inicie o recebimento quando começar a conferir um movimento, ou registre um movimento já concluído informando a hora final.</p></div>
+        <div class="panel">
+          <h3>Novo movimento</h3>
+          <form class="form" id="formMov" autocomplete="off">
+            <label><span class="req">Número do movimento</span><input id="mNumero" required></label>
+            <label>Loja / PDV <small>de onde veio a devolução</small><input id="mLoja" list="dlLojas"></label>
+            <label><span class="req">Data inicial do recebimento</span><input id="mData" type="date" required></label>
+            <label><span class="req">Hora inicial</span><input id="mHoraIni" type="time"><small>Em branco = agora</small></label>
+            <label>Hora final <small>preencha só se já terminou</small><input id="mHoraFim" type="time"></label>
+            <label class="meia"><span class="req">Colaborador responsável pelo recebimento</span><input id="mColab" list="dlColabs" required></label>
+            <label>Quantidade de produtos <small>opcional</small><input id="mQtd" type="number" min="0" step="1"></label>
+            <label class="full">Observações <small>opcional</small><textarea id="mObs"></textarea></label>
+          </form>
+          <div id="mDupAviso"></div>
+          <div class="btns">
+            <button class="btn verde grande" id="btnIniciar">▶ INICIAR RECEBIMENTO</button>
+            <button class="btn prim grande" id="btnFinalizarNovo">■ FINALIZAR RECEBIMENTO</button>
+            <button class="btn" id="btnLimpar" type="button">Limpar</button>
+          </div>
+          <div class="aviso info" style="margin-top:12px"><b>INICIAR</b> salva o movimento como <b>em andamento</b> e começa a contar o tempo. <b>FINALIZAR</b> salva um movimento já concluído (é preciso informar a hora final, ou ela será a hora atual) e abre o relatório de conferência.</div>
+        </div>
+        <div class="panel">
+          <h3>Últimos movimentos cadastrados <span class="acoes"><button class="btn peq" data-ir="historico">Ver histórico completo</button></span></h3>
+          <div class="tabela-wrap" id="cad-ultimos"></div>
+        </div>
+      </section>
+
+      <!-- 3 ANDAMENTO -->
+      <section class="page" id="pg-andamento">
+        <div class="page-head"><h1>Recebimento em Andamento</h1><p>Movimentos iniciados e ainda não finalizados. Ficam em vermelho os que passaram do limite de tempo definido em Configurações ou que foram iniciados em outro dia.</p></div>
+        <div class="cards" id="and-cards"></div>
+        <div class="and-grid" id="and-lista"></div>
+      </section>
+
+      <!-- 4 ERROS -->
+      <section class="page" id="pg-erros">
+        <div class="page-head"><h1>Controle de Erros</h1><p>Registre os erros encontrados nas devoluções. Cada registro fica ligado ao movimento correspondente.</p></div>
+        <div class="panel">
+          <h3>Registrar erro</h3>
+          <form class="form" id="formErro" autocomplete="off">
+            <label><span class="req">Número do movimento</span><input id="eNumero" list="dlMovs" required></label>
+            <label><span class="req">Data da identificação</span><input id="eData" type="date" required></label>
+            <label class="meia"><span class="req">Colaborador que enviou o movimento ao estoque</span><input id="eColabEnvio" list="dlEnvios" required></label>
+            <label>Loja / PDV<input id="eLoja" list="dlLojas"></label>
+            <label class="meia"><span class="req">Responsável pela identificação</span><input id="eResp" list="dlColabs" required></label>
+            <label class="full"><span class="req">Tipo de erro identificado</span><small>marque uma ou mais categorias</small><div class="check-grid" id="eTipos"></div></label>
+            <label class="full">Descrição complementar <small>opcional</small><textarea id="eDesc"></textarea></label>
+          </form>
+          <div id="eMovInfo"></div>
+          <div class="btns"><button class="btn vermelho grande" id="btnSalvarErro">Registrar erro</button><button class="btn" id="btnLimparErro" type="button">Limpar</button></div>
+        </div>
+        <div class="filtros" id="f-err"></div>
+        <div class="cards" id="err-cards"></div>
+        <div class="grid3">
+          <div class="panel"><h3>Erros por tipo</h3><div class="chart-box baixo"><canvas id="err-ch-tipos"></canvas></div></div>
+          <div class="panel"><h3>Ranking de lojas / PDV</h3><div class="chart-box baixo"><canvas id="err-ch-lojas"></canvas></div></div>
+          <div class="panel"><h3>Movimentos com e sem erros</h3><div class="chart-box baixo"><canvas id="err-ch-pizza"></canvas></div></div>
+        </div>
+        <div class="grid2">
+          <div class="panel"><h3>Histórico por colaborador que enviou</h3><div class="tabela-wrap" id="err-colabs"></div></div>
+          <div class="panel"><h3>Ranking de lojas com mais ocorrências</h3><div class="tabela-wrap" id="err-lojas"></div></div>
+        </div>
+        <div class="panel"><h3>Ocorrências registradas</h3><div class="tabela-wrap" id="err-lista"></div></div>
+      </section>
+
+      <!-- 5 PRODUTIVIDADE -->
+      <section class="page" id="pg-produtividade">
+        <div class="page-head"><h1>Produtividade</h1><p>Desempenho do recebimento. Considera apenas movimentos finalizados e o tempo efetivamente registrado.</p></div>
+        <div class="filtros" id="f-prod"></div>
+        <div class="cards" id="prod-cards"></div>
+        <div class="panel"><h3>Análise de desempenho</h3><div id="prod-resumo" class="resumo-txt"></div></div>
+        <div class="grid2">
+          <div class="panel"><h3>Movimentos finalizados por dia</h3><div class="chart-box"><canvas id="prod-ch-dias"></canvas></div></div>
+          <div class="panel"><h3>Movimentos sem erros x com erros</h3><div class="chart-box"><canvas id="prod-ch-pizza"></canvas></div></div>
+        </div>
+        <div class="grid2">
+          <div class="panel"><h3>Evolução semanal <small style="font-weight:400;color:var(--cinza)">(últimas 12 semanas)</small></h3><div class="chart-box"><canvas id="prod-ch-sem"></canvas></div></div>
+          <div class="panel"><h3>Evolução mensal <small style="font-weight:400;color:var(--cinza)">(últimos 12 meses)</small></h3><div class="chart-box"><canvas id="prod-ch-mes"></canvas></div></div>
+        </div>
+        <div class="grid2">
+          <div class="panel"><h3>Comparativo entre semanas</h3><div id="prod-comp-sem"></div></div>
+          <div class="panel"><h3>Comparativo entre meses</h3><div id="prod-comp-mes"></div></div>
+        </div>
+        <div class="panel"><h3>Heatmap semanal — dia da semana × horário de início</h3><div class="tabela-wrap" id="prod-heat"></div></div>
+      </section>
+
+      <!-- 6 RELATÓRIOS -->
+      <section class="page" id="pg-relatorios">
+        <div class="page-head"><h1>Relatórios para Diretoria</h1><p>Relatório individual por movimento ou consolidado semanal e mensal, com exportação em PDF, Excel e impressão.</p></div>
+        <div class="filtros">
+          <label>Tipo de relatório <select id="rTipo"><option value="semanal">Consolidado semanal</option><option value="mensal">Consolidado mensal</option><option value="individual">Individual por movimento</option></select></label>
+          <label id="rlSemana">Semana que contém o dia <input type="date" id="rSemana"></label>
+          <label id="rlMes" style="display:none">Mês <input type="month" id="rMes"></label>
+          <label id="rlMov" style="display:none">Número do movimento <input id="rMov" list="dlMovs"></label>
+          <label id="rlColab">Colaborador <select id="rColab"><option value="">Todos</option></select></label>
+          <button class="btn prim" id="btnGerarRel">Gerar relatório</button>
+        </div>
+        <div class="panel" id="rel-area" style="display:none">
+          <h3>Pré-visualização <span class="acoes"><button class="btn peq prim" id="relPdf">Exportar PDF</button><button class="btn peq verde" id="relXls">Exportar Excel</button><button class="btn peq" id="relPrint">Imprimir</button></span></h3>
+          <div id="rel-preview"></div>
+        </div>
+        <div class="panel"><h3>Relatórios gerados anteriormente</h3><div class="tabela-wrap" id="rel-anteriores"></div></div>
+      </section>
+
+      <!-- 7 HISTÓRICO -->
+      <section class="page" id="pg-historico">
+        <div class="page-head"><h1>Histórico de Movimentos</h1><p>Todos os movimentos cadastrados. Clique em um movimento para ver todas as informações, os erros e o histórico de alterações.</p></div>
+        <div class="filtros">
+          <label>Número <input id="hNumero" placeholder="Buscar..."></label>
+          <label>De <input type="date" id="hDe"></label>
+          <label>Até <input type="date" id="hAte"></label>
+          <label>Colab. recebimento <select id="hColab"><option value="">Todos</option></select></label>
+          <label>Colab. que enviou <select id="hEnvio"><option value="">Todos</option></select></label>
+          <label>Loja / PDV <select id="hLoja"><option value="">Todas</option></select></label>
+          <label>Status <select id="hStatus"><option value="">Todos</option><option value="andamento">Em andamento</option><option value="finalizado">Finalizado</option><option value="cancelado">Cancelado</option></select></label>
+          <label>Erros <select id="hErros"><option value="">Todos</option><option value="com">Com erros</option><option value="sem">Sem erros</option></select></label>
+          <button class="btn" id="hLimpar">Limpar</button>
+          <button class="btn verde" id="hExcel">Exportar Excel</button>
+        </div>
+        <div class="panel"><h3 id="hTotal">Movimentos</h3><div class="tabela-wrap" id="hist-lista"></div></div>
+      </section>
+
+      <!-- 8 CONFIGURAÇÕES -->
+      <section class="page" id="pg-config">
+        <div class="page-head"><h1>Configurações</h1><p>Parâmetros usados pelos cálculos e listas de apoio dos formulários.</p></div>
+        <div class="grid2">
+          <div class="panel">
+            <h3>Parâmetros</h3>
+            <div class="form" style="grid-template-columns:1fr">
+              <label>Limite de tempo para considerar um recebimento atrasado (minutos)<input type="number" id="cLimite" min="1" step="1"></label>
+              <label>Categorias de erro <small>uma por linha</small><textarea id="cCategorias" rows="6"></textarea></label>
+              <label>Lojas / PDV <small>uma por linha — aparecem como sugestão nos formulários</small><textarea id="cLojas" rows="6"></textarea></label>
+            </div>
+            <div class="btns"><button class="btn prim" id="btnSalvarCfg">Salvar configurações</button></div>
+          </div>
+          <div class="panel">
+            <h3>Sistema</h3>
+            <div id="cfg-info"></div>
+            <div class="btns">
+              <button class="btn" id="btnBackup">Baixar cópia dos dados (JSON)</button>
+              <button class="btn" id="btnSair">Sair</button>
+            </div>
+            <h3 style="margin-top:20px">Últimas operações registradas</h3>
+            <div id="cfg-audit"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<datalist id="dlLojas"></datalist>
+<datalist id="dlColabs"></datalist>
+<datalist id="dlEnvios"></datalist>
+<datalist id="dlMovs"></datalist>
+
+<div class="modal-fundo" id="modalFundo"><div class="modal" id="modal"><div class="modal-head"><h3 id="modalTit"></h3><button id="modalX" aria-label="Fechar">×</button></div><div class="modal-body" id="modalBody"></div><div class="modal-foot" id="modalFoot"></div></div></div>
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   CONFIGURAÇÃO
+   Com SUPABASE_URL e SUPABASE_ANON_KEY vazios o sistema funciona em
+   MODO LOCAL (dados só neste navegador). Preencha os dois para usar o
+   banco na nuvem com login.
+   ===================================================================== */
+const CONFIG = {
+  SUPABASE_URL: '',
+  SUPABASE_ANON_KEY: '',
+  DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
+};
+const APP_VERSAO = '2026-12-16.1';
+const T = {mov:'dev_movimentos', erro:'dev_erros', audit:'dev_auditoria', rel:'dev_relatorios', cfg:'dev_config'};
+const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
+const COR = {azul:'#1d4e89', azulEsc:'#0f2a4a', verde:'#1e9e5a', vermelho:'#d23c3c', laranja:'#e8890c', cinza:'#9aa5b4',
+  serie:['#1d4e89','#d23c3c','#e8890c','#1e9e5a','#6c4fb3','#2a9bb7','#b5466b','#7a8899']};
+let sb = null;
+
+/* =====================================================================
+   UTILITÁRIOS
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=='x'?r:(r&3|8)).toString(16)}));
+const agoraISO = () => new Date().toISOString();
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd = s => { if(!s) return null; const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const hoje0 = () => { const d=new Date(); d.setHours(0,0,0,0); return d; };
+const addDias = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+const segunda = d => { const x=new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; };
+const fmtData = v => { if(!v) return '—'; const d = typeof v==='string' && v.length===10 ? parseYmd(v) : new Date(v); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`; };
+const fmtHora = v => { if(!v) return '—'; const d=new Date(v); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fmtDH = v => v ? `${fmtData(v)} ${fmtHora(v)}` : '—';
+const fmtNum = (n,dec=1) => (isFinite(n)? n : 0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:dec});
+const fmtPct = n => fmtNum(n,1)+'%';
+function fmtMin(min){ if(min==null || !isFinite(min)) return '—'; const t=Math.round(min); const h=Math.floor(t/60), m=t%60; return h>0 ? `${h}h ${pad(m)}min` : `${m} min`; }
+function fmtCron(ms){ const s=Math.max(0,Math.floor(ms/1000)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return `${pad(h)}:${pad(m)}:${pad(x)}`; }
+const normNum = s => String(s||'').trim().toUpperCase();
+const DIAS_SEM = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+const DIAS_SEM_LONGO = ['segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado','domingo'];
+const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const MESES_LONGO = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const diaSemIdx = d => (d.getDay()+6)%7;
+function toast(msg, tipo=''){ const el=document.createElement('div'); el.className=tipo; el.textContent=msg; $('#toast').appendChild(el); setTimeout(()=>el.remove(), tipo==='erro'?6000:3200); }
+function variacao(atual, anterior, inverso=false){
+  if(!anterior){ return atual ? '<span class="neutro">sem base anterior</span>' : '<span class="neutro">—</span>'; }
+  const v=(atual-anterior)/anterior*100; if(Math.abs(v)<0.05) return '<span class="neutro">estável</span>';
+  const bom = inverso ? v<0 : v>0;
+  return `<span class="${bom?'sobe':'desce'}">${v>0?'▲':'▼'} ${fmtNum(Math.abs(v),1)}%</span>`;
+}
+function textoVar(atual, anterior){ if(!anterior) return 'sem base de comparação'; const v=(atual-anterior)/anterior*100; if(Math.abs(v)<0.05) return 'estável'; return `${v>0?'alta':'queda'} de ${fmtNum(Math.abs(v),1)}%`; }
+
+/* =====================================================================
+   BANCO DE DADOS (Supabase na nuvem ou localStorage no modo local)
+   ===================================================================== */
+const DB = {
+  chave: t => 'devol:'+t,
+  async todos(t){
+    if(NUVEM){
+      let out=[], de=0; const lote=1000;
+      for(;;){ const {data,error}=await sb.from(t).select('*').range(de,de+lote-1); if(error) throw error; out=out.concat(data); if(data.length<lote) break; de+=lote; }
+      return out;
+    }
+    return JSON.parse(localStorage.getItem(DB.chave(t))||'[]');
+  },
+  async inserir(t,row){
+    if(NUVEM){ const {data,error}=await sb.from(t).insert(row).select().single(); if(error) throw traduzErro(error); return data; }
+    const a=await DB.todos(t); a.push(row); localStorage.setItem(DB.chave(t),JSON.stringify(a)); return row;
+  },
+  async atualizar(t,id,patch){
+    if(NUVEM){ const {data,error}=await sb.from(t).update(patch).eq('id',id).select().single(); if(error) throw traduzErro(error); return data; }
+    const a=await DB.todos(t); const i=a.findIndex(r=>r.id===id); if(i<0) throw new Error('Registro não encontrado.');
+    a[i]={...a[i],...patch}; localStorage.setItem(DB.chave(t),JSON.stringify(a)); return a[i];
+  },
+  async salvarCfg(chave,valor){
+    if(NUVEM){ const {error}=await sb.from(T.cfg).upsert({chave,valor,atualizado_em:agoraISO()}); if(error) throw traduzErro(error); return; }
+    const a=await DB.todos(T.cfg); const i=a.findIndex(r=>r.chave===chave); const row={chave,valor,atualizado_em:agoraISO()};
+    if(i<0) a.push(row); else a[i]=row; localStorage.setItem(DB.chave(T.cfg),JSON.stringify(a));
+  }
+};
+function traduzErro(e){
+  if(e && e.code==='23505') return new Error('Já existe um movimento cadastrado com esse número.');
+  if(e && (e.code==='42P01' || /relation .* does not exist/i.test(e.message||''))) return new Error('As tabelas ainda não foram criadas no Supabase (rode o supabase-schema.sql).');
+  if(e && /JWT|permission|row-level/i.test(e.message||'')) return new Error('Sem permissão no banco. Entre novamente no sistema.');
+  return new Error(e?.message || 'Erro ao gravar no banco.');
+}
+
+/* =====================================================================
+   ESTADO
+   ===================================================================== */
+const S = { movs:[], erros:[], audit:[], rels:[], cfg:{limiteAtraso:60, categorias:[...CATEGORIAS_PADRAO], lojas:[]}, usuario:'' };
+let errosPorMov = {};   // movimento_id -> [erros não excluídos]
+let paginaAtual = 'dashboard';
+const charts = {};
+
+async function carregarTudo(){
+  const [movs,erros,audit,rels,cfg] = await Promise.all([T.mov,T.erro,T.audit,T.rel,T.cfg].map(t=>DB.todos(t)));
+  S.movs = movs; S.erros = erros; S.audit = audit.sort((a,b)=>b.quando.localeCompare(a.quando)); S.rels = rels.sort((a,b)=>b.gerado_em.localeCompare(a.gerado_em));
+  for(const c of cfg){ if(c.chave in S.cfg && c.valor!=null) S.cfg[c.chave]=c.valor; }
+  if(!Array.isArray(S.cfg.categorias) || !S.cfg.categorias.length) S.cfg.categorias=[...CATEGORIAS_PADRAO];
+  errosPorMov = {};
+  for(const e of S.erros){ if(e.excluido) continue; (errosPorMov[e.movimento_id] ||= []).push(e); }
+  atualizarListasApoio();
+  atualizarBadge();
+}
+
+async function registrarAuditoria(tabela, registro, acao, antes, depois, motivo){
+  const row = {id:uid(), tabela, registro_id:registro.id, numero_movimento:registro.numero ?? registro.numero_movimento ?? null,
+    acao, usuario:S.usuario, quando:agoraISO(), antes:antes||null, depois:depois||null, motivo:motivo||null};
+  await DB.inserir(T.audit,row);
+}
+
+/* ---------- regras de negócio ---------- */
+const ativos = () => S.movs.filter(m=>m.status!=='cancelado');
+const duracaoMin = m => { if(!m.inicio) return 0; const f = m.fim ? new Date(m.fim) : new Date(); return (f-new Date(m.inicio))/60000; };
+function estaAtrasado(m){
+  if(m.status!=='andamento') return false;
+  if(duracaoMin(m) > Number(S.cfg.limiteAtraso||60)) return true;
+  return ymd(new Date(m.inicio)) !== ymd(new Date());
+}
+const errosDe = m => errosPorMov[m.id] || [];
+const qtdOcorrencias = lista => lista.reduce((s,e)=>s+(e.tipos?.length||0),0);
+const buscarMovPorNumero = n => S.movs.find(m=>normNum(m.numero)===normNum(n));
+function statusTag(m){
+  if(m.status==='cancelado') return '<span class="tag can">Cancelado</span>';
+  if(m.status==='finalizado') return '<span class="tag fin">Finalizado</span>';
+  return estaAtrasado(m) ? '<span class="tag atr">Atrasado</span>' : '<span class="tag and">Em andamento</span>';
+}
+const statusTxt = m => m.status==='cancelado'?'Cancelado':m.status==='finalizado'?'Finalizado':(estaAtrasado(m)?'Em andamento (atrasado)':'Em andamento');
+
+function calcular(movs){
+  const fin = movs.filter(m=>m.status==='finalizado');
+  const durs = fin.map(duracaoMin);
+  const tempoTotal = durs.reduce((a,b)=>a+b,0);
+  const dias = new Set(fin.map(m=>ymd(new Date(m.inicio))));
+  const produtos = movs.reduce((s,m)=>s+(Number(m.quantidade)||0),0);
+  const temProdutos = movs.some(m=>m.quantidade!=null && m.quantidade!=='');
+  const comErro = movs.filter(m=>errosDe(m).length).length;
+  const ocorrencias = movs.reduce((s,m)=>s+qtdOcorrencias(errosDe(m)),0);
+  return {
+    total:movs.length, finalizados:fin.length, andamento:movs.filter(m=>m.status==='andamento').length,
+    atrasados:movs.filter(estaAtrasado).length,
+    tempoTotal, tempoMedio: fin.length? tempoTotal/fin.length : null,
+    porHora: tempoTotal>0 ? fin.length/(tempoTotal/60) : 0,
+    diasTrabalhados: dias.size, mediaDiaria: dias.size? fin.length/dias.size : 0,
+    produtos, temProdutos, comErro, semErro: movs.length-comErro,
+    pctErro: movs.length? comErro/movs.length*100 : 0, ocorrencias
+  };
+}
+
+/* ---------- períodos ---------- */
+function montarFiltro(el, p, opts={}){
+  const padrao = opts.padrao || 'mes';
+  el.innerHTML = `
+    <label>Período <select id="${p}-tipo">
+      <option value="hoje">Dia</option><option value="semana">Semana</option><option value="mes">Mês</option>
+      <option value="ano">Ano</option><option value="custom">Período personalizado</option><option value="tudo">Todo o histórico</option></select></label>
+    <label class="f-ref">Data de referência <input type="date" id="${p}-ref"></label>
+    <label class="f-custom">De <input type="date" id="${p}-de"></label>
+    <label class="f-custom">Até <input type="date" id="${p}-ate"></label>
+    ${opts.colab===false?'':`<label>${opts.colabRotulo||'Colaborador'} <select id="${p}-colab" class="sel-colab"><option value="">Todos</option></select></label>`}
+    ${opts.extra||''}
+    <span class="periodo-txt" id="${p}-txt"></span>`;
+  $(`#${p}-tipo`).value = padrao;
+  $(`#${p}-ref`).value = ymd(new Date());
+  $(`#${p}-de`).value = ymd(addDias(new Date(),-29));
+  $(`#${p}-ate`).value = ymd(new Date());
+  const vis = () => { const t=$(`#${p}-tipo`).value;
+    el.querySelectorAll('.f-ref').forEach(x=>x.style.display = ['hoje','semana','mes','ano'].includes(t)?'':'none');
+    el.querySelectorAll('.f-custom').forEach(x=>x.style.display = t==='custom'?'':'none'); };
+  vis();
+  el.addEventListener('change', ()=>{ vis(); opts.onChange && opts.onChange(); });
+}
+function lerPeriodo(p){
+  const tipo = $(`#${p}-tipo`).value;
+  const ref = parseYmd($(`#${p}-ref`).value) || hoje0();
+  let ini, fim, rotulo;
+  if(tipo==='hoje'){ ini=new Date(ref); fim=addDias(ini,1); rotulo=fmtData(ini); }
+  else if(tipo==='semana'){ ini=segunda(ref); fim=addDias(ini,7); rotulo=`Semana de ${fmtData(ini)} a ${fmtData(addDias(fim,-1))}`; }
+  else if(tipo==='mes'){ ini=new Date(ref.getFullYear(),ref.getMonth(),1); fim=new Date(ref.getFullYear(),ref.getMonth()+1,1); rotulo=`${MESES_LONGO[ini.getMonth()]} de ${ini.getFullYear()}`; }
+  else if(tipo==='ano'){ ini=new Date(ref.getFullYear(),0,1); fim=new Date(ref.getFullYear()+1,0,1); rotulo=`Ano de ${ini.getFullYear()}`; }
+  else if(tipo==='custom'){ ini=parseYmd($(`#${p}-de`).value)||new Date(2000,0,1); const a=parseYmd($(`#${p}-ate`).value); fim=a?addDias(a,1):new Date(2100,0,1); rotulo=`${fmtData(ini)} a ${fmtData(addDias(fim,-1))}`; }
+  else { ini=new Date(2000,0,1); fim=new Date(2100,0,1); rotulo='Todo o histórico'; }
+  const colabSel = $(`#${p}-colab`);
+  const per = {tipo, ini, fim, rotulo, colab: colabSel ? colabSel.value : ''};
+  const txt=$(`#${p}-txt`); if(txt) txt.textContent = rotulo + (per.colab?` · ${per.colab}`:'');
+  return per;
+}
+function periodoAnterior(per){
+  const {tipo,ini,fim} = per;
+  if(tipo==='hoje') return {...per, ini:addDias(ini,-1), fim:ini};
+  if(tipo==='semana') return {...per, ini:addDias(ini,-7), fim:ini};
+  if(tipo==='mes') return {...per, ini:new Date(ini.getFullYear(),ini.getMonth()-1,1), fim:ini};
+  if(tipo==='ano') return {...per, ini:new Date(ini.getFullYear()-1,0,1), fim:ini};
+  if(tipo==='custom'){ const dias=Math.round((fim-ini)/86400000); return {...per, ini:addDias(ini,-dias), fim:ini}; }
+  return null;
+}
+function movsNoPeriodo(per){
+  return ativos().filter(m=>{ const d=new Date(m.inicio); return d>=per.ini && d<per.fim && (!per.colab || m.colaborador===per.colab); });
+}
+function diasDoPeriodo(per, movs){
+  // lista de dias (Date) para eixos de gráfico, limitada ao intervalo com dados quando o período é aberto
+  let ini=per.ini, fim=per.fim;
+  if(per.tipo==='tudo' || per.tipo==='ano' || (fim-ini)/86400000>120){
+    if(!movs.length) return [];
+    const ds=movs.map(m=>new Date(m.inicio)); const mn=new Date(Math.min(...ds)), mx=new Date(Math.max(...ds));
+    mn.setHours(0,0,0,0); mx.setHours(0,0,0,0);
+    if(mn>ini) ini=mn; if(addDias(mx,1)<fim) fim=addDias(mx,1);
+  } else { const amanha=addDias(hoje0(),1); if(fim>amanha && ini<amanha) fim=amanha; }
+  const out=[]; for(let d=new Date(ini); d<fim; d=addDias(d,1)) out.push(new Date(d)); return out;
+}
+
+/* ---------- gráficos ---------- */
+function grafico(id, cfg){
+  if(charts[id]) charts[id].destroy();
+  const el=document.getElementById(id); if(!el) return;
+  cfg.options = Object.assign({responsive:true, maintainAspectRatio:false, animation:{duration:300},
+    plugins:{legend:{labels:{boxWidth:12,font:{size:12}}}}}, cfg.options||{});
+  charts[id] = new Chart(el, cfg);
+}
+function pizzaErros(id, c){
+  const tot = c.semErro + c.comErro;
+  const p = v => tot? fmtPct(v/tot*100) : '0%';
+  grafico(id,{type:'doughnut', data:{labels:[`Sem erros (${p(c.semErro)})`,`Com erros (${p(c.comErro)})`],
+    datasets:[{data:[c.semErro,c.comErro], backgroundColor:[COR.verde,COR.vermelho], borderWidth:2}]},
+    options:{cutout:'55%', plugins:{legend:{position:'bottom'}, tooltip:{callbacks:{label:x=>` ${x.raw} movimento(s) — ${p(x.raw)}`}}}}});
+}
+function barrasPorDia(id, per, movs, soFinalizados){
+  const dias = diasDoPeriodo(per, movs);
+  const cont = {}, contA = {};
+  for(const m of movs){ const k=ymd(new Date(m.inicio)); if(m.status==='finalizado') cont[k]=(cont[k]||0)+1; else contA[k]=(contA[k]||0)+1; }
+  const labels = dias.map(d=>`${pad(d.getDate())}/${pad(d.getMonth()+1)}`);
+  const ds = [{label:'Finalizados', data:dias.map(d=>cont[ymd(d)]||0), backgroundColor:COR.azul, borderRadius:4}];
+  if(!soFinalizados) ds.push({label:'Em andamento', data:dias.map(d=>contA[ymd(d)]||0), backgroundColor:COR.laranja, borderRadius:4});
+  grafico(id,{type:'bar', data:{labels, datasets:ds},
+    options:{scales:{x:{stacked:true,grid:{display:false}}, y:{stacked:true, beginAtZero:true, ticks:{precision:0}}}}});
+}
+
+/* =====================================================================
+   NAVEGAÇÃO
+   ===================================================================== */
+const TITULOS = {dashboard:'Dashboard', cadastro:'Cadastro de Movimentos', andamento:'Recebimento em Andamento', erros:'Controle de Erros',
+  produtividade:'Produtividade', relatorios:'Relatórios para Diretoria', historico:'Histórico de Movimentos', config:'Configurações'};
+function ir(pg){
+  paginaAtual = pg;
+  $$('.page').forEach(s=>s.classList.toggle('ativa', s.id==='pg-'+pg));
+  $$('#nav a').forEach(a=>a.classList.toggle('ativo', a.dataset.pg===pg));
+  $('#tituloPg').textContent = TITULOS[pg];
+  $('#aside').classList.remove('aberto');
+  location.hash = pg;
+  renderizar();
+  window.scrollTo(0,0);
+}
+function renderizar(){
+  const f = {dashboard:renderDashboard, cadastro:renderCadastro, andamento:renderAndamento, erros:renderErros,
+    produtividade:renderProdutividade, relatorios:renderRelatorios, historico:renderHistorico, config:renderConfig}[paginaAtual];
+  try{ f && f(); } catch(e){ console.error(e); toast('Erro ao montar a tela: '+e.message,'erro'); }
+}
+async function aposGravar(){ await carregarTudo(); renderizar(); }
+
+function atualizarListasApoio(){
+  const uniq = arr => [...new Set(arr.filter(Boolean).map(s=>String(s).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const colabs = uniq(S.movs.map(m=>m.colaborador).concat(S.erros.map(e=>e.responsavel)));
+  const colabsReceb = uniq(S.movs.map(m=>m.colaborador));
+  const envios = uniq(S.erros.map(e=>e.colaborador_envio));
+  const lojas = uniq((S.cfg.lojas||[]).concat(S.movs.map(m=>m.loja), S.erros.map(e=>e.loja)));
+  const opts = arr => arr.map(v=>`<option value="${esc(v)}">`).join('');
+  $('#dlColabs').innerHTML = opts(colabs);
+  $('#dlEnvios').innerHTML = opts(envios);
+  $('#dlLojas').innerHTML = opts(lojas);
+  $('#dlMovs').innerHTML = S.movs.slice().sort((a,b)=>b.inicio.localeCompare(a.inicio)).slice(0,500)
+    .map(m=>`<option value="${esc(m.numero)}">${esc(fmtData(m.inicio)+' · '+m.colaborador+(m.loja?' · '+m.loja:''))}</option>`).join('');
+  const encher = (sel, arr, rotTodos) => { if(!sel) return; const v=sel.value; sel.innerHTML=`<option value="">${rotTodos}</option>`+arr.map(x=>`<option>${esc(x)}</option>`).join(''); if(arr.includes(v)) sel.value=v; };
+  $$('.sel-colab').forEach(s=>encher(s, colabsReceb, 'Todos'));
+  encher($('#rColab'), colabsReceb, 'Todos');
+  encher($('#hColab'), colabsReceb, 'Todos');
+  encher($('#hEnvio'), envios, 'Todos');
+  encher($('#hLoja'), lojas, 'Todas');
+  encher($('#errLoja'), lojas, 'Todas');
+  const tipoSel=$('#errTipo'); if(tipoSel){ const v=tipoSel.value; tipoSel.innerHTML='<option value="">Todos</option>'+S.cfg.categorias.map(c=>`<option>${esc(c)}</option>`).join(''); if(S.cfg.categorias.includes(v)) tipoSel.value=v; }
+}
+function atualizarBadge(){
+  const and = S.movs.filter(m=>m.status==='andamento'); const atr = and.filter(estaAtrasado).length;
+  const b=$('#bdgAnd'); b.style.display = and.length?'':'none'; b.textContent = and.length; b.classList.toggle('vermelho', atr>0);
+  b.title = atr? `${atr} atrasado(s)` : '';
+}
+
+/* =====================================================================
+   1. DASHBOARD
+   ===================================================================== */
+function renderDashboard(){
+  const per = lerPeriodo('dash');
+  const movs = movsNoPeriodo(per);
+  const c = calcular(movs);
+  const ant = periodoAnterior(per); const ca = ant ? calcular(movsNoPeriodo(ant)) : null;
+  const topColab = (()=>{ const m={}; movs.forEach(x=>m[x.colaborador]=(m[x.colaborador]||0)+1); const o=Object.entries(m).sort((a,b)=>b[1]-a[1]); return o.length? o[0] : null; })();
+  $('#dash-cards').innerHTML = [
+    card('Movimentos recebidos', c.total, `${c.finalizados} finalizados · ${c.andamento} em andamento`),
+    card('Produtos recebidos', c.temProdutos? fmtNum(c.produtos,0) : '—', c.temProdutos?'nos movimentos com quantidade informada':'nenhuma quantidade informada'),
+    card('Movimentos finalizados', c.finalizados, '', 'verde'),
+    card('Em andamento', c.andamento, c.atrasados? `${c.atrasados} atrasado(s)` : 'nenhum atrasado', c.andamento?'laranja':''),
+    card('Tempo médio por movimento', fmtMin(c.tempoMedio), 'só movimentos finalizados'),
+    card('Tempo total de recebimento', fmtMin(c.tempoTotal), 'tempo registrado nos finalizados'),
+    card('Produtividade por hora', fmtNum(c.porHora,2), 'movimentos finalizados por hora trabalhada'),
+    card('Média diária', fmtNum(c.mediaDiaria,1), `movimentos/dia · ${c.diasTrabalhados} dia(s) com recebimento`),
+    card('Erros identificados', c.ocorrencias, 'ocorrências nos movimentos do período', c.ocorrencias?'vermelho':''),
+    card('Movimentos com erros', fmtPct(c.pctErro), `${c.comErro} de ${c.total} movimento(s)`, c.comErro?'vermelho':'verde'),
+    card('Colaborador do recebimento', topColab? esc(topColab[0]) : '—', topColab? `${topColab[1]} movimento(s) no período` : 'sem movimentos'),
+  ].join('');
+  barrasPorDia('dash-ch-dias', per, movs, false);
+  pizzaErros('dash-ch-pizza', c);
+  // comparativo
+  if(!ca){ $('#dash-comp').innerHTML = '<div class="vazio">Escolha Dia, Semana, Mês, Ano ou Período personalizado para comparar com o período anterior.</div>'; }
+  else {
+    const linhas = [
+      ['Movimentos finalizados', c.finalizados, ca.finalizados, v=>v, false],
+      ['Produtividade por hora', c.porHora, ca.porHora, v=>fmtNum(v,2), false],
+      ['Tempo médio por movimento', c.tempoMedio||0, ca.tempoMedio||0, v=>fmtMin(v), true],
+      ['Média diária', c.mediaDiaria, ca.mediaDiaria, v=>fmtNum(v,1), false],
+      ['% de movimentos com erros', c.pctErro, ca.pctErro, v=>fmtPct(v), true],
+      ['Ocorrências de erro', c.ocorrencias, ca.ocorrencias, v=>v, true],
+    ];
+    $('#dash-comp').innerHTML = `<div class="tabela-wrap"><table class="tab"><tr><th>Indicador</th><th class="num">Período atual</th><th class="num">Período anterior</th><th class="num">Variação</th></tr>
+      ${linhas.map(l=>`<tr><td>${l[0]}</td><td class="num"><b>${l[3](l[1])}</b></td><td class="num">${l[3](l[2])}</td><td class="num">${variacao(l[1],l[2],l[4])}</td></tr>`).join('')}</table></div>
+      <div class="neutro" style="font-size:12px;margin-top:6px">Período anterior: ${fmtData(ant.ini)} a ${fmtData(addDias(ant.fim,-1))}</div>`;
+  }
+  // colaboradores
+  const porColab = {};
+  for(const m of movs){ const k=m.colaborador; const o=porColab[k] ||= {fin:0,and:0,tempo:0,erros:0}; if(m.status==='finalizado'){o.fin++; o.tempo+=duracaoMin(m);} else o.and++; if(errosDe(m).length) o.erros++; }
+  const lin = Object.entries(porColab).sort((a,b)=>b[1].fin-a[1].fin);
+  $('#dash-colabs').innerHTML = lin.length ? `<div class="tabela-wrap"><table class="tab"><tr><th>Colaborador</th><th class="num">Finalizados</th><th class="num">Em andamento</th><th class="num">Tempo médio</th><th class="num">Mov./hora</th></tr>
+    ${lin.map(([n,o])=>`<tr><td>${esc(n)}</td><td class="num">${o.fin}</td><td class="num">${o.and}</td><td class="num">${fmtMin(o.fin?o.tempo/o.fin:null)}</td><td class="num">${fmtNum(o.tempo?o.fin/(o.tempo/60):0,2)}</td></tr>`).join('')}</table></div>`
+    : '<div class="vazio">Nenhum movimento no período.</div>';
+  // alertas
+  const pend = S.movs.filter(m=>m.status==='andamento').sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  $('#dash-alertas').innerHTML = pend.length ? `<div class="tabela-wrap"><table class="tab"><tr><th>Movimento</th><th>Colaborador</th><th>Início</th><th class="num">Tempo decorrido</th><th>Situação</th><th></th></tr>
+    ${pend.map(m=>`<tr><td><b>${esc(m.numero)}</b></td><td>${esc(m.colaborador)}</td><td>${fmtDH(m.inicio)}</td><td class="num">${fmtMin(duracaoMin(m))}</td><td>${statusTag(m)}</td><td><button class="btn peq prim" onclick="abrirFinalizar('${m.id}')">Finalizar</button></td></tr>`).join('')}</table></div>`
+    : '<div class="aviso ok">Nenhum movimento pendente de finalização.</div>';
+}
+function card(rot, val, sub='', cls=''){ return `<div class="card ${cls}"><div class="rot">${rot}</div><div class="val" title="${esc(String(val).replace(/<[^>]+>/g,''))}">${val}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`; }
+
+/* =====================================================================
+   2. CADASTRO
+   ===================================================================== */
+function limparFormMov(){
+  $('#formMov').reset(); $('#mData').value = ymd(new Date()); $('#mDupAviso').innerHTML='';
+  if(S.ultimoColab) $('#mColab').value = S.ultimoColab;
+}
+function verificarDuplicado(){
+  const n=$('#mNumero').value; const m = n && buscarMovPorNumero(n);
+  $('#mDupAviso').innerHTML = m ? `<div class="aviso erro">O movimento <b>${esc(m.numero)}</b> já está cadastrado (${statusTxt(m)}, ${fmtDH(m.inicio)}, ${esc(m.colaborador)}). <a href="#" onclick="abrirDetalhe('${m.id}');return false">Abrir movimento</a></div>` : '';
+  return !!m;
+}
+function juntarDataHora(data, hora){ const [y,mo,d]=data.split('-').map(Number); const [h,mi]=hora.split(':').map(Number); return new Date(y,mo-1,d,h,mi,0,0); }
+async function salvarNovoMov(finalizar){
+  const numero=$('#mNumero').value.trim(), colab=$('#mColab').value.trim(), data=$('#mData').value;
+  if(!numero) return toast('Informe o número do movimento.','erro');
+  if(!data) return toast('Informe a data inicial do recebimento.','erro');
+  if(!colab) return toast('Informe o colaborador responsável pelo recebimento.','erro');
+  if(verificarDuplicado()) return toast('Esse número de movimento já está cadastrado.','erro');
+  const agora=new Date();
+  let inicio = $('#mHoraIni').value ? juntarDataHora(data,$('#mHoraIni').value) : (data===ymd(agora) ? agora : null);
+  if(!inicio) return toast('Informe a hora inicial (a data escolhida não é hoje).','erro');
+  if(inicio > new Date(Date.now()+60000)) return toast('A hora inicial está no futuro.','erro');
+  let fim = null;
+  if($('#mHoraFim').value){ fim = juntarDataHora(data,$('#mHoraFim').value); if(fim<=inicio) fim=addDias(fim,1); }
+  else if(finalizar){ fim = new Date(); if(fim<=inicio) return toast('Informe a hora final.','erro'); }
+  if(fim && fim > new Date(Date.now()+60000)) return toast('A hora final está no futuro.','erro');
+  if(fim && (fim-inicio)/3600000 > 24 && !confirm('O recebimento ficou com mais de 24 horas. Confirma?')) return;
+  const qtd=$('#mQtd').value;
+  const agoraIso=agoraISO();
+  const m = {id:uid(), numero, loja:$('#mLoja').value.trim()||null, inicio:inicio.toISOString(), fim:fim?fim.toISOString():null,
+    colaborador:colab, quantidade: qtd===''?null:Math.max(0,parseInt(qtd,10)), observacoes:$('#mObs').value.trim()||null,
+    status: fim?'finalizado':'andamento', criado_em:agoraIso, criado_por:S.usuario,
+    atualizado_em:null, atualizado_por:null, finalizado_em: fim?agoraIso:null, finalizado_por: fim?S.usuario:null, cancelado_motivo:null};
+  try{
+    await DB.inserir(T.mov, m);
+    await registrarAuditoria('movimento', m, fim?'cadastro_finalizado':'inicio_recebimento', null, m, null);
+    S.ultimoColab = colab;
+    toast(fim?`Movimento ${numero} registrado e finalizado.`:`Recebimento do movimento ${numero} iniciado.`,'ok');
+    limparFormMov(); await aposGravar();
+    if(fim) abrirConferencia(m.id);
+  }catch(e){ toast(e.message,'erro'); }
+}
+function renderCadastro(){
+  if(!$('#mData').value) $('#mData').value = ymd(new Date());
+  if(!$('#mColab').value && S.ultimoColab) $('#mColab').value = S.ultimoColab;
+  const ult = S.movs.slice().sort((a,b)=>b.criado_em.localeCompare(a.criado_em)).slice(0,12);
+  $('#cad-ultimos').innerHTML = tabelaMovs(ult);
+}
+function tabelaMovs(lista){
+  if(!lista.length) return '<div class="vazio">Nenhum movimento cadastrado.</div>';
+  return `<table class="tab"><tr><th>Movimento</th><th>Loja/PDV</th><th>Data</th><th>Início</th><th>Fim</th><th class="num">Tempo</th><th>Colaborador</th><th class="num">Produtos</th><th>Erros</th><th>Status</th></tr>
+    ${lista.map(m=>{ const er=errosDe(m); return `<tr class="click" onclick="abrirDetalhe('${m.id}')"><td><b>${esc(m.numero)}</b></td><td>${esc(m.loja||'—')}</td><td>${fmtData(m.inicio)}</td><td>${fmtHora(m.inicio)}</td><td>${m.fim?fmtHora(m.fim):'—'}</td>
+      <td class="num">${m.status==='cancelado'?'—':fmtMin(duracaoMin(m))}</td><td>${esc(m.colaborador)}</td><td class="num">${m.quantidade??'—'}</td>
+      <td>${er.length?`<span class="tag err">${qtdOcorrencias(er)} erro(s)</span>`:'<span class="tag ok">Sem erros</span>'}</td><td>${statusTag(m)}</td></tr>`; }).join('')}</table>`;
+}
+
+/* =====================================================================
+   3. ANDAMENTO
+   ===================================================================== */
+function renderAndamento(){
+  const and = S.movs.filter(m=>m.status==='andamento').sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  const atr = and.filter(estaAtrasado);
+  const tempos = and.map(duracaoMin);
+  $('#and-cards').innerHTML = [
+    card('Em andamento', and.length, '', and.length?'laranja':''),
+    card('Atrasados', atr.length, `acima de ${S.cfg.limiteAtraso} min ou de outro dia`, atr.length?'vermelho':'verde'),
+    card('Mais antigo', and.length? fmtMin(Math.max(...tempos)) : '—', and.length? `movimento ${esc(and[0].numero)}`:''),
+  ].join('');
+  $('#and-lista').innerHTML = and.length ? and.map(m=>`
+    <div class="and-card ${estaAtrasado(m)?'atrasado':''}">
+      <div class="topo"><span class="nr">Mov. ${esc(m.numero)}</span>${statusTag(m)}</div>
+      <div class="timer" data-inicio="${m.inicio}">${fmtCron(Date.now()-new Date(m.inicio))}</div>
+      <div class="info">Início: <b>${fmtDH(m.inicio)}</b><br>Colaborador: <b>${esc(m.colaborador)}</b>${m.loja?`<br>Loja/PDV: <b>${esc(m.loja)}</b>`:''}${m.quantidade!=null?`<br>Produtos: <b>${m.quantidade}</b>`:''}
+        ${errosDe(m).length?`<br><span class="tag err">${qtdOcorrencias(errosDe(m))} erro(s) registrado(s)</span>`:''}</div>
+      <div class="btns">
+        <button class="btn prim" onclick="abrirFinalizar('${m.id}')">■ Finalizar</button>
+        <button class="btn" onclick="irErroDoMov('${m.id}')">Registrar erro</button>
+        <button class="btn" onclick="abrirEdicao('${m.id}')">Editar</button>
+      </div>
+    </div>`).join('') : '<div class="panel"><div class="vazio">Nenhum recebimento em andamento. Inicie um em <a href="#" data-ir="cadastro">Cadastro de Movimentos</a>.</div></div>';
+}
+setInterval(()=>{
+  $$('.timer[data-inicio]').forEach(el=>el.textContent = fmtCron(Date.now()-new Date(el.dataset.inicio)));
+}, 1000);
+setInterval(()=>{ atualizarBadge(); if(paginaAtual==='andamento') renderAndamento(); }, 60000);
+
+function irErroDoMov(id){ const m=S.movs.find(x=>x.id===id); fecharModal(); ir('erros'); $('#eNumero').value=m.numero; mostrarInfoMovErro(); $('#eColabEnvio').focus(); }
+
+function abrirFinalizar(id){
+  const m=S.movs.find(x=>x.id===id); if(!m) return;
+  const agora=new Date();
+  abrirModal(`Finalizar recebimento — movimento ${esc(m.numero)}`, `
+    <div class="aviso info">Início em <b>${fmtDH(m.inicio)}</b> por <b>${esc(m.colaborador)}</b>.</div>
+    <div class="form" style="margin-top:12px">
+      <label><span class="req">Data final</span><input type="date" id="fData" value="${ymd(agora)}"></label>
+      <label><span class="req">Hora final</span><input type="time" id="fHora" value="${pad(agora.getHours())}:${pad(agora.getMinutes())}"></label>
+      <label>Quantidade de produtos<input type="number" id="fQtd" min="0" value="${m.quantidade??''}"></label>
+      <label>Tempo total<input id="fTempo" disabled></label>
+      <label class="full">Observações<textarea id="fObs">${esc(m.observacoes||'')}</textarea></label>
+    </div>`,
+    [{t:'Cancelar', f:fecharModal}, {t:'■ FINALIZAR RECEBIMENTO', cls:'prim', f:()=>confirmarFinalizar(id)}]);
+  const atual = ()=>{ const fd=$('#fData'), fh=$('#fHora'); const f=(fd.value===fd.defaultValue && fh.value===fh.defaultValue) ? new Date() : juntarDataHora(fd.value,fh.value);
+    $('#fTempo').value = f>new Date(m.inicio) ? fmtMin((f-new Date(m.inicio))/60000) : 'hora final antes do início'; };
+  $('#fData').onchange=atual; $('#fHora').onchange=atual; atual();
+}
+async function confirmarFinalizar(id){
+  const m=S.movs.find(x=>x.id===id);
+  if(m.status!=='andamento'){ fecharModal(); return toast('Esse movimento não está mais em andamento.','erro'); }
+  // se a data/hora sugerida (agora) não foi alterada, grava o horário exato com segundos
+  const fd=$('#fData'), fh=$('#fHora');
+  const fim = (fd.value===fd.defaultValue && fh.value===fh.defaultValue) ? new Date() : juntarDataHora(fd.value,fh.value);
+  if(!(fim>new Date(m.inicio))) return toast('A hora final precisa ser depois da hora inicial.','erro');
+  if(fim > new Date(Date.now()+60000)) return toast('A hora final está no futuro.','erro');
+  const q=$('#fQtd').value;
+  const patch={fim:fim.toISOString(), status:'finalizado', finalizado_em:agoraISO(), finalizado_por:S.usuario,
+    quantidade: q===''?null:Math.max(0,parseInt(q,10)), observacoes:$('#fObs').value.trim()||null};
+  try{
+    const antes={fim:m.fim,status:m.status,quantidade:m.quantidade,observacoes:m.observacoes};
+    await DB.atualizar(T.mov,id,patch);
+    await registrarAuditoria('movimento', m, 'finalizacao', antes, patch, null);
+    fecharModal(); toast(`Movimento ${m.numero} finalizado.`,'ok');
+    await aposGravar(); abrirConferencia(id);
+  }catch(e){ toast(e.message,'erro'); }
+}
+
+/* ---------- edição com auditoria ---------- */
+const CAMPOS_ROT = {numero:'Número', loja:'Loja/PDV', inicio:'Início', fim:'Fim', colaborador:'Colaborador', quantidade:'Quantidade', observacoes:'Observações', status:'Status',
+  data_identificacao:'Data da identificação', colaborador_envio:'Colaborador que enviou', tipos:'Tipos de erro', descricao:'Descrição', responsavel:'Responsável', excluido:'Excluído', finalizado_em:'Finalizado em', finalizado_por:'Finalizado por', cancelado_motivo:'Motivo do cancelamento'};
+function abrirEdicao(id){
+  const m=S.movs.find(x=>x.id===id); if(!m) return;
+  const i=new Date(m.inicio), f=m.fim?new Date(m.fim):null;
+  abrirModal(`Editar movimento ${esc(m.numero)}`, `
+    <div class="aviso alerta">Toda alteração fica registrada no histórico do movimento, com usuário, data/hora, valor anterior e motivo.</div>
+    <div class="form" style="margin-top:12px">
+      <label><span class="req">Número do movimento</span><input id="edNumero" value="${esc(m.numero)}"></label>
+      <label>Loja / PDV<input id="edLoja" list="dlLojas" value="${esc(m.loja||'')}"></label>
+      <label class="meia"><span class="req">Colaborador do recebimento</span><input id="edColab" list="dlColabs" value="${esc(m.colaborador)}"></label>
+      <label><span class="req">Data inicial</span><input type="date" id="edDataI" value="${ymd(i)}"></label>
+      <label><span class="req">Hora inicial</span><input type="time" id="edHoraI" value="${pad(i.getHours())}:${pad(i.getMinutes())}"></label>
+      <label>Data final<input type="date" id="edDataF" value="${f?ymd(f):''}" ${m.status==='andamento'?'disabled':''}></label>
+      <label>Hora final<input type="time" id="edHoraF" value="${f?pad(f.getHours())+':'+pad(f.getMinutes()):''}" ${m.status==='andamento'?'disabled':''}></label>
+      <label>Quantidade de produtos<input type="number" min="0" id="edQtd" value="${m.quantidade??''}"></label>
+      <label class="full">Observações<textarea id="edObs">${esc(m.observacoes||'')}</textarea></label>
+      <label class="full"><span class="req">Motivo da alteração</span><input id="edMotivo" placeholder="Ex.: hora inicial digitada errada"></label>
+    </div>
+    ${m.status==='andamento'?'<div class="aviso info">Para informar a hora final, use o botão Finalizar.</div>':''}`,
+    [{t:'Cancelar movimento', cls:'vermelho', f:()=>abrirCancelamento(id), esq:true, oculto:m.status==='cancelado'},
+     {t:'Fechar', f:fecharModal}, {t:'Salvar alterações', cls:'prim', f:()=>salvarEdicao(id)}]);
+}
+async function salvarEdicao(id){
+  const m=S.movs.find(x=>x.id===id);
+  const motivo=$('#edMotivo').value.trim(); if(!motivo) return toast('Informe o motivo da alteração.','erro');
+  const numero=$('#edNumero').value.trim(), colab=$('#edColab').value.trim();
+  if(!numero || !colab) return toast('Número e colaborador são obrigatórios.','erro');
+  const outro=buscarMovPorNumero(numero); if(outro && outro.id!==id) return toast('Já existe outro movimento com esse número.','erro');
+  const naoMexeu = (a,b) => $(a).value===$(a).defaultValue && $(b).value===$(b).defaultValue;   // preserva os segundos gravados
+  const inicio = naoMexeu('#edDataI','#edHoraI') ? new Date(m.inicio) : juntarDataHora($('#edDataI').value,$('#edHoraI').value);
+  let fim=null;
+  if(m.status!=='andamento' && $('#edDataF').value && $('#edHoraF').value){ fim = (m.fim && naoMexeu('#edDataF','#edHoraF')) ? new Date(m.fim) : juntarDataHora($('#edDataF').value,$('#edHoraF').value); if(!(fim>inicio)) return toast('A hora final precisa ser depois da inicial.','erro'); }
+  if(m.status==='finalizado' && !fim) return toast('Movimento finalizado precisa de data e hora final.','erro');
+  const q=$('#edQtd').value;
+  const novo={numero, loja:$('#edLoja').value.trim()||null, colaborador:colab, inicio:inicio.toISOString(), fim: m.status==='andamento'?null:(fim?fim.toISOString():m.fim),
+    quantidade:q===''?null:Math.max(0,parseInt(q,10)), observacoes:$('#edObs').value.trim()||null};
+  const antes={}, depois={};
+  for(const k in novo){ const a=m[k]??null, b=novo[k]??null; const igual = (k==='inicio'||k==='fim') ? (a&&b ? new Date(a).getTime()===new Date(b).getTime() : a===b) : String(a)===String(b); if(!igual){ antes[k]=a; depois[k]=b; } }
+  if(!Object.keys(depois).length){ fecharModal(); return toast('Nenhuma alteração feita.'); }
+  try{
+    await DB.atualizar(T.mov,id,{...depois, atualizado_em:agoraISO(), atualizado_por:S.usuario});
+    await registrarAuditoria('movimento', {...m, numero}, 'edicao', antes, depois, motivo);
+    // mantém o número nos erros vinculados
+    if(depois.numero){ for(const e of S.erros.filter(e=>e.movimento_id===id)) await DB.atualizar(T.erro,e.id,{numero_movimento:numero}); }
+    fecharModal(); toast('Alterações salvas.','ok'); await aposGravar();
+  }catch(e){ toast(e.message,'erro'); }
+}
+function abrirCancelamento(id){
+  const m=S.movs.find(x=>x.id===id);
+  abrirModal(`Cancelar movimento ${esc(m.numero)}`, `<div class="aviso erro">O movimento deixa de contar em todas as métricas e relatórios, mas continua no histórico com o motivo do cancelamento.</div>
+    <div class="form" style="margin-top:12px;grid-template-columns:1fr"><label><span class="req">Motivo do cancelamento</span><input id="cnMotivo" placeholder="Ex.: cadastrado em duplicidade com outro número"></label></div>`,
+    [{t:'Voltar', f:()=>abrirEdicao(id)}, {t:'Confirmar cancelamento', cls:'vermelho', f:async()=>{
+      const motivo=$('#cnMotivo').value.trim(); if(!motivo) return toast('Informe o motivo.','erro');
+      try{ const patch={status:'cancelado', cancelado_motivo:motivo, atualizado_em:agoraISO(), atualizado_por:S.usuario};
+        await DB.atualizar(T.mov,id,patch); await registrarAuditoria('movimento', m, 'cancelamento', {status:m.status}, {status:'cancelado'}, motivo);
+        fecharModal(); toast('Movimento cancelado.','ok'); await aposGravar(); }catch(e){ toast(e.message,'erro'); } }}]);
+}
+
+/* =====================================================================
+   4. ERROS
+   ===================================================================== */
+function montarTiposErro(){
+  $('#eTipos').innerHTML = S.cfg.categorias.map((c,i)=>`<label><input type="checkbox" value="${esc(c)}" id="et${i}"> ${esc(c)}</label>`).join('');
+}
+function mostrarInfoMovErro(){
+  const n=$('#eNumero').value.trim(); const box=$('#eMovInfo');
+  if(!n){ box.innerHTML=''; return null; }
+  const m=buscarMovPorNumero(n);
+  if(!m){ box.innerHTML=`<div class="aviso erro">Movimento <b>${esc(n)}</b> não está cadastrado. Cadastre o movimento antes de registrar o erro, para que ele fique vinculado.</div>`; return null; }
+  if(m.status==='cancelado'){ box.innerHTML=`<div class="aviso erro">O movimento <b>${esc(m.numero)}</b> está cancelado.</div>`; return null; }
+  const er=errosDe(m);
+  box.innerHTML=`<div class="aviso ok">✓ Movimento <b>${esc(m.numero)}</b> encontrado — ${fmtDH(m.inicio)} · ${esc(m.colaborador)}${m.loja?' · '+esc(m.loja):''} · ${statusTxt(m)}.
+    ${er.length?`<br>Já possui ${er.length} registro(s) de erro: ${er.map(e=>esc(e.tipos.join(', '))).join(' | ')}`:''}</div>`;
+  if(m.loja && !$('#eLoja').value) $('#eLoja').value=m.loja;
+  if(!$('#eColabEnvio').value && er.length) $('#eColabEnvio').value = er[er.length-1].colaborador_envio;
+  return m;
+}
+async function salvarErro(){
+  const m=mostrarInfoMovErro(); if(!m) return toast('Informe um movimento cadastrado.','erro');
+  const tipos=$$('#eTipos input:checked').map(x=>x.value);
+  const envio=$('#eColabEnvio').value.trim(), resp=$('#eResp').value.trim(), data=$('#eData').value;
+  if(!data) return toast('Informe a data da identificação.','erro');
+  if(!envio) return toast('Informe o colaborador que enviou o movimento.','erro');
+  if(!tipos.length) return toast('Marque pelo menos um tipo de erro.','erro');
+  if(!resp) return toast('Informe o responsável pela identificação.','erro');
+  const e={id:uid(), movimento_id:m.id, numero_movimento:m.numero, data_identificacao:data, colaborador_envio:envio, tipos,
+    descricao:$('#eDesc').value.trim()||null, responsavel:resp, loja:$('#eLoja').value.trim()||m.loja||null,
+    criado_em:agoraISO(), criado_por:S.usuario, excluido:false, excluido_em:null, excluido_por:null, excluido_motivo:null};
+  try{
+    await DB.inserir(T.erro,e);
+    await registrarAuditoria('erro', {id:m.id, numero:m.numero}, 'registro_erro', null, {tipos, colaborador_envio:envio, responsavel:resp, descricao:e.descricao, loja:e.loja}, null);
+    toast(`Erro registrado no movimento ${m.numero}.`,'ok');
+    $$('#eTipos input').forEach(x=>x.checked=false); $('#eDesc').value='';
+    await aposGravar(); mostrarInfoMovErro();
+  }catch(err){ toast(err.message,'erro'); }
+}
+function excluirErro(id){
+  const e=S.erros.find(x=>x.id===id);
+  abrirModal('Excluir registro de erro', `<div class="aviso alerta">O registro deixa de contar nas métricas, mas fica guardado na auditoria com o motivo.</div>
+    <p>Movimento <b>${esc(e.numero_movimento)}</b> — ${esc(e.tipos.join(', '))}</p>
+    <div class="form" style="grid-template-columns:1fr"><label><span class="req">Motivo da exclusão</span><input id="exMotivo"></label></div>`,
+    [{t:'Voltar', f:fecharModal},{t:'Excluir', cls:'vermelho', f:async()=>{
+      const motivo=$('#exMotivo').value.trim(); if(!motivo) return toast('Informe o motivo.','erro');
+      try{ await DB.atualizar(T.erro,id,{excluido:true, excluido_em:agoraISO(), excluido_por:S.usuario, excluido_motivo:motivo});
+        await registrarAuditoria('erro', {id:e.movimento_id, numero:e.numero_movimento}, 'exclusao_erro', {tipos:e.tipos, colaborador_envio:e.colaborador_envio}, {excluido:true}, motivo);
+        fecharModal(); toast('Registro de erro excluído.','ok'); await aposGravar(); }catch(err){ toast(err.message,'erro'); } }}]);
+}
+function errosFiltrados(){
+  const per=lerPeriodo('err'); const loja=$('#errLoja').value, tipo=$('#errTipo').value;
+  const lista = S.erros.filter(e=>{ if(e.excluido) return false; const mv=S.movs.find(m=>m.id===e.movimento_id); if(!mv || mv.status==='cancelado') return false;
+    const d=parseYmd(e.data_identificacao); return d>=per.ini && d<per.fim && (!loja || (e.loja||'')===loja) && (!tipo || e.tipos.includes(tipo)); });
+  return {per, lista, loja, tipo};
+}
+function renderErros(){
+  if(!$('#eData').value) $('#eData').value=ymd(new Date());
+  if(!$('#eResp').value && S.usuario) $('#eResp').value=S.usuario;
+  if(!$('#eTipos').children.length) montarTiposErro();
+  const {per, lista, loja, tipo} = errosFiltrados();
+  // movimentos do período (para % com erros)
+  const movsPer = ativos().filter(m=>{ const d=new Date(m.inicio); return d>=per.ini && d<per.fim && (!loja || (m.loja||'')===loja); });
+  const comErro = movsPer.filter(m=>errosDe(m).some(e=>!tipo||e.tipos.includes(tipo))).length;
+  const porTipo={}, porLoja={}, porEnvio={};
+  for(const e of lista){
+    for(const t of e.tipos){ if(tipo && t!==tipo) continue; porTipo[t]=(porTipo[t]||0)+1; const l=e.loja||'(sem loja)'; porLoja[l]=(porLoja[l]||0)+1; }
+    const o=porEnvio[e.colaborador_envio] ||= {oc:0, movs:new Set(), tipos:{}, ult:null};
+    for(const t of e.tipos){ if(tipo && t!==tipo) continue; o.oc++; o.tipos[t]=(o.tipos[t]||0)+1; }
+    o.movs.add(e.movimento_id); if(!o.ult || e.data_identificacao>o.ult) o.ult=e.data_identificacao;
+  }
+  const ocorr = Object.values(porTipo).reduce((a,b)=>a+b,0);
+  const topTipo = Object.entries(porTipo).sort((a,b)=>b[1]-a[1])[0];
+  const topLoja = Object.entries(porLoja).sort((a,b)=>b[1]-a[1])[0];
+  const topEnvio = Object.entries(porEnvio).sort((a,b)=>b[1].oc-a[1].oc)[0];
+  $('#err-cards').innerHTML=[
+    card('Ocorrências de erro', ocorr, `${lista.length} registro(s) no período`, ocorr?'vermelho':''),
+    card('Movimentos com erros', `${comErro} de ${movsPer.length}`, 'movimentos iniciados no período'),
+    card('% de movimentos com erros', fmtPct(movsPer.length?comErro/movsPer.length*100:0), '', comErro?'vermelho':'verde'),
+    card('Erro mais recorrente', topTipo?esc(topTipo[0]):'—', topTipo?`${topTipo[1]} ocorrência(s)`:''),
+    card('Loja com mais ocorrências', topLoja?esc(topLoja[0]):'—', topLoja?`${topLoja[1]} ocorrência(s)`:''),
+    card('Colaborador com mais erros', topEnvio?esc(topEnvio[0]):'—', topEnvio?`${topEnvio[1].oc} ocorrência(s) enviadas`:''),
+  ].join('');
+  const tiposOrd = Object.entries(porTipo).sort((a,b)=>b[1]-a[1]);
+  grafico('err-ch-tipos',{type:'pie', data:{labels:tiposOrd.map(([t,v])=>`${t} (${fmtPct(v/ocorr*100)})`), datasets:[{data:tiposOrd.map(x=>x[1]), backgroundColor:COR.serie, borderWidth:2}]},
+    options:{plugins:{legend:{position:'bottom'}}}});
+  const lojasOrd = Object.entries(porLoja).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  grafico('err-ch-lojas',{type:'bar', data:{labels:lojasOrd.map(x=>x[0]), datasets:[{label:'Ocorrências', data:lojasOrd.map(x=>x[1]), backgroundColor:COR.vermelho, borderRadius:4}]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{beginAtZero:true, ticks:{precision:0}}}}});
+  pizzaErros('err-ch-pizza',{semErro:movsPer.length-comErro, comErro});
+  const envOrd = Object.entries(porEnvio).sort((a,b)=>b[1].oc-a[1].oc);
+  $('#err-colabs').innerHTML = envOrd.length? `<table class="tab"><tr><th>Colaborador que enviou</th><th class="num">Ocorrências</th><th class="num">Movimentos</th><th>Tipo mais comum</th><th>Último erro</th></tr>
+    ${envOrd.map(([n,o])=>{ const t=Object.entries(o.tipos).sort((a,b)=>b[1]-a[1])[0]; return `<tr><td>${esc(n)}</td><td class="num"><b>${o.oc}</b></td><td class="num">${o.movs.size}</td><td>${t?esc(t[0]):'—'}</td><td>${fmtData(o.ult)}</td></tr>`; }).join('')}</table>` : '<div class="vazio">Nenhum erro no período.</div>';
+  const lojasTodas = Object.entries(porLoja).sort((a,b)=>b[1]-a[1]);
+  $('#err-lojas').innerHTML = lojasTodas.length? `<table class="tab"><tr><th>#</th><th>Loja / PDV</th><th class="num">Ocorrências</th><th class="num">% do total</th></tr>
+    ${lojasTodas.map(([l,v],i)=>`<tr><td>${i+1}º</td><td>${esc(l)}</td><td class="num"><b>${v}</b></td><td class="num">${fmtPct(v/ocorr*100)}</td></tr>`).join('')}</table>` : '<div class="vazio">Nenhum erro no período.</div>';
+  const ord = lista.slice().sort((a,b)=>(b.data_identificacao+b.criado_em).localeCompare(a.data_identificacao+a.criado_em));
+  $('#err-lista').innerHTML = ord.length? `<table class="tab"><tr><th>Data</th><th>Movimento</th><th>Loja/PDV</th><th>Tipos de erro</th><th>Enviado por</th><th>Identificado por</th><th>Descrição</th><th></th></tr>
+    ${ord.map(e=>`<tr><td>${fmtData(e.data_identificacao)}</td><td><a href="#" onclick="abrirDetalhe('${e.movimento_id}');return false"><b>${esc(e.numero_movimento)}</b></a></td><td>${esc(e.loja||'—')}</td>
+      <td>${e.tipos.map(t=>`<span class="tag err">${esc(t)}</span>`).join(' ')}</td><td>${esc(e.colaborador_envio)}</td><td>${esc(e.responsavel)}</td><td>${esc(e.descricao||'')}</td>
+      <td><button class="btn peq" onclick="excluirErro('${e.id}')">Excluir</button></td></tr>`).join('')}</table>` : '<div class="vazio">Nenhum erro registrado no período.</div>';
+}
+
+/* =====================================================================
+   5. PRODUTIVIDADE
+   ===================================================================== */
+function contarFinalizados(ini, fim, colab){ return ativos().filter(m=>m.status==='finalizado' && (!colab||m.colaborador===colab) && new Date(m.inicio)>=ini && new Date(m.inicio)<fim); }
+function renderProdutividade(){
+  const per=lerPeriodo('prod');
+  const movs=movsNoPeriodo(per); const fin=movs.filter(m=>m.status==='finalizado');
+  const c=calcular(movs);
+  const refFim = per.fim>addDias(hoje0(),1) ? hoje0() : addDias(per.fim,-1);   // último dia considerado
+  // por dia
+  const porDia={}; fin.forEach(m=>{ const k=ymd(new Date(m.inicio)); porDia[k]=(porDia[k]||0)+1; });
+  const diasOrd=Object.entries(porDia).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  const melhor=diasOrd[0], pior=diasOrd.length>1? diasOrd[diasOrd.length-1] : null;
+  // vão do período (para médias por semana/mês)
+  let spanIni=per.ini, spanFim=addDias(refFim,1);
+  if(per.tipo==='tudo' || per.tipo==='custom'){ if(fin.length){ const mn=new Date(Math.min(...fin.map(m=>new Date(m.inicio)))); mn.setHours(0,0,0,0); if(mn>spanIni) spanIni=mn; } }
+  const spanDias=Math.max(1,Math.round((spanFim-spanIni)/86400000));
+  const semAtualIni=segunda(refFim), mesAtualIni=new Date(refFim.getFullYear(),refFim.getMonth(),1);
+  const nHoje=contarFinalizados(refFim,addDias(refFim,1),per.colab).length;
+  const nSem=contarFinalizados(semAtualIni,addDias(semAtualIni,7),per.colab).length;
+  const nMes=contarFinalizados(mesAtualIni,new Date(refFim.getFullYear(),refFim.getMonth()+1,1),per.colab).length;
+  $('#prod-cards').innerHTML=[
+    card('Movimentos no dia', nHoje, fmtData(refFim)),
+    card('Movimentos na semana', nSem, `semana de ${fmtData(semAtualIni)}`),
+    card('Movimentos no mês', nMes, `${MESES_LONGO[mesAtualIni.getMonth()]}/${mesAtualIni.getFullYear()}`),
+    card('Finalizados no período', c.finalizados, per.rotulo, 'verde'),
+    card('Média de movimentos por hora', fmtNum(c.porHora,2), `em ${fmtMin(c.tempoTotal)} registrados`),
+    card('Tempo médio por movimento', fmtMin(c.tempoMedio)),
+    card('Média diária', fmtNum(c.mediaDiaria,1), `${c.diasTrabalhados} dia(s) com recebimento`),
+    card('Média semanal', fmtNum(c.finalizados/Math.max(1,spanDias/7),1), 'movimentos por semana no período'),
+    card('Melhor dia', melhor? fmtData(melhor[0]) : '—', melhor? `${melhor[1]} movimento(s)`:'', 'verde'),
+    card('Dia de menor produtividade', pior? fmtData(pior[0]) : '—', pior? `${pior[1]} movimento(s) (entre dias com recebimento)`:'', pior?'laranja':''),
+  ].join('');
+  barrasPorDia('prod-ch-dias', per, fin, true);
+  pizzaErros('prod-ch-pizza', calcular(fin));
+  // semanal: 12 semanas até a semana de refFim
+  const semanas=[]; for(let i=11;i>=0;i--){ const ini=addDias(semAtualIni,-7*i); const lst=contarFinalizados(ini,addDias(ini,7),per.colab); const cc=calcular(lst); semanas.push({ini, n:lst.length, porHora:cc.porHora, tm:cc.tempoMedio}); }
+  grafico('prod-ch-sem',{type:'line', data:{labels:semanas.map(s=>`${pad(s.ini.getDate())}/${pad(s.ini.getMonth()+1)}`),
+    datasets:[{label:'Movimentos finalizados', data:semanas.map(s=>s.n), borderColor:COR.azul, backgroundColor:'rgba(29,78,137,.12)', fill:true, tension:.3, yAxisID:'y'},
+              {label:'Movimentos por hora', data:semanas.map(s=>+s.porHora.toFixed(2)), borderColor:COR.verde, borderDash:[5,4], tension:.3, yAxisID:'y1'}]},
+    options:{scales:{y:{beginAtZero:true,ticks:{precision:0},title:{display:true,text:'movimentos'}}, y1:{beginAtZero:true,position:'right',grid:{display:false},title:{display:true,text:'por hora'}}}}});
+  const meses=[]; for(let i=11;i>=0;i--){ const ini=new Date(refFim.getFullYear(),refFim.getMonth()-i,1); const fim=new Date(ini.getFullYear(),ini.getMonth()+1,1); const lst=contarFinalizados(ini,fim,per.colab); const cc=calcular(lst); meses.push({ini,n:lst.length,porHora:cc.porHora,tm:cc.tempoMedio}); }
+  grafico('prod-ch-mes',{type:'bar', data:{labels:meses.map(m=>`${MESES[m.ini.getMonth()]}/${String(m.ini.getFullYear()).slice(2)}`),
+    datasets:[{label:'Movimentos finalizados', data:meses.map(m=>m.n), backgroundColor:COR.azul, borderRadius:4, yAxisID:'y'},
+              {type:'line', label:'Movimentos por hora', data:meses.map(m=>+m.porHora.toFixed(2)), borderColor:COR.verde, tension:.3, yAxisID:'y1'}]},
+    options:{scales:{y:{beginAtZero:true,ticks:{precision:0}}, y1:{beginAtZero:true,position:'right',grid:{display:false}}}}});
+  // comparativos
+  const comp=(a,b,ra,rb)=>{
+    const ca=calcular(a), cb=calcular(b);
+    const L=[['Movimentos finalizados',ca.finalizados,cb.finalizados,v=>v,false],['Movimentos por hora',ca.porHora,cb.porHora,v=>fmtNum(v,2),false],
+      ['Tempo médio',ca.tempoMedio||0,cb.tempoMedio||0,fmtMin,true],['Média diária',ca.mediaDiaria,cb.mediaDiaria,v=>fmtNum(v,1),false],['% com erros',ca.pctErro,cb.pctErro,fmtPct,true]];
+    return {html:`<div class="tabela-wrap"><table class="tab"><tr><th>Indicador</th><th class="num">${ra}</th><th class="num">${rb}</th><th class="num">Variação</th></tr>
+      ${L.map(l=>`<tr><td>${l[0]}</td><td class="num"><b>${l[3](l[1])}</b></td><td class="num">${l[3](l[2])}</td><td class="num">${variacao(l[1],l[2],l[4])}</td></tr>`).join('')}</table></div>`, ca, cb};
+  };
+  const semAnt=addDias(semAtualIni,-7), mesAnt=new Date(mesAtualIni.getFullYear(),mesAtualIni.getMonth()-1,1);
+  const cs=comp(contarFinalizados(semAtualIni,addDias(semAtualIni,7),per.colab), contarFinalizados(semAnt,semAtualIni,per.colab), `Semana ${fmtData(semAtualIni).slice(0,5)}`, `Semana ${fmtData(semAnt).slice(0,5)}`);
+  const cm=comp(contarFinalizados(mesAtualIni,new Date(mesAtualIni.getFullYear(),mesAtualIni.getMonth()+1,1),per.colab), contarFinalizados(mesAnt,mesAtualIni,per.colab), `${MESES[mesAtualIni.getMonth()]}/${mesAtualIni.getFullYear()}`, `${MESES[mesAnt.getMonth()]}/${mesAnt.getFullYear()}`);
+  $('#prod-comp-sem').innerHTML=cs.html; $('#prod-comp-mes').innerHTML=cm.html;
+  // heatmap
+  const hm = heatmapHTML(fin);
+  $('#prod-heat').innerHTML = hm.html;
+  // resumo automático
+  const quem = per.colab ? `do colaborador <b>${esc(per.colab)}</b>` : 'do recebimento';
+  $('#prod-resumo').innerHTML = fin.length ? `<ul>
+    <li>No período (<b>${per.rotulo}</b>) foram processados <b>${c.finalizados}</b> movimento(s) finalizado(s) ${quem}${c.andamento?`, além de <b>${c.andamento}</b> ainda em andamento (fora das métricas)`:''}.</li>
+    <li>Média diária de <b>${fmtNum(c.mediaDiaria,1)}</b> movimento(s) em ${c.diasTrabalhados} dia(s) com recebimento, com tempo médio de <b>${fmtMin(c.tempoMedio)}</b> por movimento e <b>${fmtNum(c.porHora,2)}</b> movimento(s) por hora.</li>
+    <li><b>${fmtPct(calcular(fin).pctErro)}</b> dos movimentos finalizados tiveram erro registrado (${calcular(fin).ocorrencias} ocorrência(s)).</li>
+    <li>Semana atual em relação à anterior: <b>${textoVar(cs.ca.finalizados,cs.cb.finalizados)}</b> no volume e <b>${textoVar(cs.ca.porHora,cs.cb.porHora)}</b> na produtividade por hora.</li>
+    <li>Mês atual em relação ao anterior: <b>${textoVar(cm.ca.finalizados,cm.cb.finalizados)}</b> no volume e <b>${textoVar(cm.ca.porHora,cm.cb.porHora)}</b> na produtividade por hora.</li>
+    ${hm.insight?`<li>${hm.insight}</li>`:''}
+  </ul>` : '<div class="vazio">Nenhum movimento finalizado no período selecionado.</div>';
+}
+function heatmapHTML(fin){
+  const g=Array.from({length:7},()=>Array(24).fill(0));
+  fin.forEach(m=>{ const d=new Date(m.inicio); g[diaSemIdx(d)][d.getHours()]++; });
+  const horasComDado=[]; g.forEach(l=>l.forEach((v,h)=>{ if(v) horasComDado.push(h); }));
+  const hMin=Math.min(7,...horasComDado), hMax=Math.max(18,...horasComDado);
+  const max=Math.max(1,...g.flat());
+  const cor=v=>{ if(!v) return 'background:#f1f4f8;color:#b6bfcc'; const t=v/max;
+    const a=[238,242,248], b=[29,78,137], c=[15,42,74]; const mix=(x,y,k)=>x.map((v,i)=>Math.round(v+(y[i]-v)*k));
+    const rgb = t<.7 ? mix(a,b,t/.7) : mix(b,c,(t-.7)/.3); return `background:rgb(${rgb});color:${t>.45?'#fff':'#0f2a4a'}`; };
+  const horas=[]; for(let h=hMin;h<=hMax;h++) horas.push(h);
+  const totDia=g.map(l=>l.reduce((a,b)=>a+b,0)); const totHora=horas.map(h=>g.reduce((s,l)=>s+l[h],0)); const total=totDia.reduce((a,b)=>a+b,0);
+  let html=`<table class="heat"><tr><th></th>${horas.map(h=>`<th>${pad(h)}h</th>`).join('')}<th>Total</th></tr>`;
+  g.forEach((l,i)=>{ html+=`<tr><th style="text-align:left">${DIAS_SEM[i]}</th>${horas.map(h=>`<td style="${cor(l[h])}" title="${DIAS_SEM_LONGO[i]}, ${pad(h)}h: ${l[h]} movimento(s)">${l[h]||''}</td>`).join('')}<td class="tot">${totDia[i]}</td></tr>`; });
+  html+=`<tr><th style="text-align:left">Total</th>${totHora.map(v=>`<td class="tot">${v||''}</td>`).join('')}<td class="tot">${total}</td></tr></table>
+    <div class="heat-leg">Menos <span class="esc"></span> Mais movimentos iniciados</div>`;
+  if(!total) return {html: html+'<div class="vazio">Sem movimentos finalizados no período para montar o mapa.</div>', insight:''};
+  const dMax=totDia.indexOf(Math.max(...totDia));
+  const hOrd=horas.map((h,i)=>[h,totHora[i]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  const diasUteis=totDia.filter(v=>v>0).length;
+  // produtividade (mov/hora) por faixa horária
+  const tempoH={}, nH={}; fin.forEach(m=>{ const h=new Date(m.inicio).getHours(); tempoH[h]=(tempoH[h]||0)+duracaoMin(m); nH[h]=(nH[h]||0)+1; });
+  const prodH=Object.keys(nH).map(h=>[+h, tempoH[h]>0? nH[h]/(tempoH[h]/60):0]).filter(x=>nH[x[0]]>=1).sort((a,b)=>b[1]-a[1]);
+  html+=`<div class="insights">
+    <div>Dia com maior volume<b>${DIAS_SEM_LONGO[dMax]} (${totDia[dMax]} mov., ${fmtPct(totDia[dMax]/total*100)})</b></div>
+    <div>Horário com mais recebimentos<b>${pad(hOrd[0][0])}h às ${pad(hOrd[0][0]+1)}h (${hOrd[0][1]} mov.)</b></div>
+    <div>Horário com menos recebimentos<b>${pad(hOrd[hOrd.length-1][0])}h às ${pad(hOrd[hOrd.length-1][0]+1)}h (${hOrd[hOrd.length-1][1]} mov.)</b></div>
+    <div>Maior produtividade (mov./hora)<b>${prodH.length?`${pad(prodH[0][0])}h — ${fmtNum(prodH[0][1],2)}/h`:'—'}</b></div>
+    <div>Menor produtividade (mov./hora)<b>${prodH.length>1?`${pad(prodH[prodH.length-1][0])}h — ${fmtNum(prodH[prodH.length-1][1],2)}/h`:'—'}</b></div>
+    <div>Distribuição na semana<b>${DIAS_SEM.map((d,i)=>totDia[i]?`${d} ${Math.round(totDia[i]/total*100)}%`:'').filter(Boolean).join(' · ')}</b></div>
+  </div>`;
+  return {html, insight:`Maior volume às <b>${DIAS_SEM_LONGO[dMax]}s</b> e no horário das <b>${pad(hOrd[0][0])}h</b>; recebimentos distribuídos em ${diasUteis} dia(s) da semana.`};
+}
+
+/* =====================================================================
+   6. RELATÓRIOS
+   ===================================================================== */
+let relAtual = null;   // {tipo, titulo, ...}
+function renderRelatorios(){
+  if(!$('#rSemana').value) $('#rSemana').value=ymd(new Date());
+  if(!$('#rMes').value){ const d=new Date(); $('#rMes').value=`${d.getFullYear()}-${pad(d.getMonth()+1)}`; }
+  const nomes={individual:'Individual', semanal:'Consolidado semanal', mensal:'Consolidado mensal'};
+  $('#rel-anteriores').innerHTML = S.rels.length ? `<table class="tab"><tr><th>Gerado em</th><th>Tipo</th><th>Relatório</th><th>Gerado por</th><th></th></tr>
+    ${S.rels.slice(0,100).map(r=>`<tr><td>${fmtDH(r.gerado_em)}</td><td>${nomes[r.tipo]||r.tipo}</td><td>${esc(r.titulo)}</td><td>${esc(r.gerado_por||'')}</td><td><button class="btn peq prim" onclick="reabrirRelatorio('${r.id}')">Abrir</button></td></tr>`).join('')}</table>`
+    : '<div class="vazio">Nenhum relatório gerado ainda.</div>';
+  if(relAtual) mostrarRelatorio(relAtual, false);
+}
+function ajustarCamposRel(){
+  const t=$('#rTipo').value;
+  $('#rlSemana').style.display = t==='semanal'?'':'none';
+  $('#rlMes').style.display = t==='mensal'?'':'none';
+  $('#rlMov').style.display = t==='individual'?'':'none';
+  $('#rlColab').style.display = t==='individual'?'none':'';
+}
+function montarRelatorio(tipo, referencia, colab){
+  if(tipo==='individual'){
+    const m=buscarMovPorNumero(referencia); if(!m) throw new Error('Movimento não encontrado.');
+    return {tipo, referencia:m.numero, movId:m.id, titulo:`Movimento ${m.numero}`};
+  }
+  let ini, fim, titulo;
+  if(tipo==='semanal'){ ini=segunda(parseYmd(referencia)); fim=addDias(ini,7); titulo=`Semana de ${fmtData(ini)} a ${fmtData(addDias(fim,-1))}`; }
+  else { const [y,mo]=referencia.split('-').map(Number); ini=new Date(y,mo-1,1); fim=new Date(y,mo,1); titulo=`${MESES_LONGO[mo-1][0].toUpperCase()+MESES_LONGO[mo-1].slice(1)} de ${y}`; }
+  if(colab) titulo+=` — ${colab}`;
+  return {tipo, referencia, colab:colab||'', ini, fim, titulo};
+}
+async function gerarRelatorio(){
+  const tipo=$('#rTipo').value;
+  const ref = tipo==='individual' ? $('#rMov').value.trim() : tipo==='semanal' ? $('#rSemana').value : $('#rMes').value;
+  if(!ref) return toast('Informe a referência do relatório.','erro');
+  try{
+    const r=montarRelatorio(tipo, ref, tipo==='individual'?'':$('#rColab').value);
+    await registrarRelatorio(r);
+    mostrarRelatorio(r, true);
+  }catch(e){ toast(e.message,'erro'); }
+}
+async function registrarRelatorio(r){
+  try{ await DB.inserir(T.rel,{id:uid(), tipo:r.tipo, referencia:r.referencia, titulo:r.titulo, filtros:{colab:r.colab||''}, gerado_em:agoraISO(), gerado_por:S.usuario});
+    S.rels = (await DB.todos(T.rel)).sort((a,b)=>b.gerado_em.localeCompare(a.gerado_em)); }
+  catch(e){ console.warn(e); }
+}
+function reabrirRelatorio(id){
+  const r=S.rels.find(x=>x.id===id);
+  try{ const rel=montarRelatorio(r.tipo, r.referencia, r.filtros?.colab||''); $('#rTipo').value=r.tipo; ajustarCamposRel(); mostrarRelatorio(rel, true); }
+  catch(e){ toast(e.message,'erro'); }
+}
+function mostrarRelatorio(r, rolar){
+  relAtual=r;
+  $('#rel-area').style.display='';
+  if(r.tipo==='individual'){ const m=S.movs.find(x=>x.id===r.movId); $('#rel-preview').innerHTML = m ? relMovHTML(m) : '<div class="vazio">Movimento não encontrado.</div>'; }
+  else { $('#rel-preview').innerHTML = relConsHTML(r); desenharGraficosCons(r, 'rp'); }
+  // reimprime a lista de anteriores
+  const nomes={individual:'Individual', semanal:'Consolidado semanal', mensal:'Consolidado mensal'};
+  $('#rel-anteriores').innerHTML = S.rels.length ? `<table class="tab"><tr><th>Gerado em</th><th>Tipo</th><th>Relatório</th><th>Gerado por</th><th></th></tr>
+    ${S.rels.slice(0,100).map(x=>`<tr><td>${fmtDH(x.gerado_em)}</td><td>${nomes[x.tipo]||x.tipo}</td><td>${esc(x.titulo)}</td><td>${esc(x.gerado_por||'')}</td><td><button class="btn peq prim" onclick="reabrirRelatorio('${x.id}')">Abrir</button></td></tr>`).join('')}</table>` : '';
+  if(rolar) $('#rel-area').scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- relatório individual ---------- */
+function relMovHTML(m){
+  const er=errosDe(m); const ocorr=qtdOcorrencias(er);
+  const tiposSet=[...new Set(er.flatMap(e=>e.tipos))];
+  const envios=[...new Set(er.map(e=>e.colaborador_envio))];
+  const fin=ativos().filter(x=>x.status==='finalizado'); const media=fin.length? fin.reduce((s,x)=>s+duracaoMin(x),0)/fin.length : null;
+  const dur=duracaoMin(m);
+  const stCor = m.status==='finalizado' ? (er.length?'#d23c3c':'#1e9e5a') : m.status==='cancelado' ? '#6b7685' : '#e8890c';
+  const stTxt = m.status==='finalizado' ? (er.length?'FINALIZADO COM OCORRÊNCIAS':'FINALIZADO SEM OCORRÊNCIAS') : statusTxt(m).toUpperCase();
+  return `<div class="rel">
+    <div class="rel-head"><div><div class="t">Relatório de Recebimento de Devolução</div><div class="s">Movimento nº ${esc(m.numero)} · ${fmtData(m.inicio)}</div></div>
+      <div class="rel-status" style="color:${stCor}">${stTxt}</div></div>
+    <div class="rel-body">
+      <div class="rel-kpis">
+        <div><span>Tempo total</span><b>${m.status==='cancelado'?'—':fmtMin(dur)}</b></div>
+        <div><span>Produtos recebidos</span><b>${m.quantidade??'—'}</b></div>
+        <div><span>Ocorrências de erro</span><b style="color:${ocorr?'#d23c3c':'#1e9e5a'}">${ocorr}</b></div>
+        <div><span>Média geral por movimento</span><b>${fmtMin(media)}</b></div>
+      </div>
+      <div class="grid2" style="margin-bottom:0">
+        <div class="rel-sec"><h4>Identificação</h4><table class="kv">
+          <tr><td>Número do movimento</td><td>${esc(m.numero)}</td></tr>
+          <tr><td>Data do recebimento</td><td>${fmtData(m.inicio)}</td></tr>
+          <tr><td>Loja / PDV</td><td>${esc(m.loja||'—')}</td></tr></table></div>
+        <div class="rel-sec"><h4>Dados operacionais</h4><table class="kv">
+          <tr><td>Horário inicial</td><td>${fmtHora(m.inicio)}</td></tr>
+          <tr><td>Horário final</td><td>${m.fim?fmtDH(m.fim):'—'}</td></tr>
+          <tr><td>Tempo total de atendimento</td><td>${m.status==='cancelado'?'—':fmtMin(dur)+(m.status==='andamento'?' (em andamento)':'')}</td></tr>
+          <tr><td>Quantidade de produtos</td><td>${m.quantidade??'Não informada'}</td></tr>
+          <tr><td>Colaborador do recebimento</td><td>${esc(m.colaborador)}</td></tr></table></div>
+      </div>
+      <div class="rel-sec"><h4>Controle de qualidade</h4><table class="kv">
+        <tr><td>Existência de erros</td><td style="color:${er.length?'#d23c3c':'#1e9e5a'}">${er.length?`Sim — ${ocorr} ocorrência(s) em ${er.length} registro(s)`:'Não'}</td></tr>
+        <tr><td>Tipos de erros identificados</td><td>${tiposSet.length?esc(tiposSet.join(', ')):'—'}</td></tr>
+        <tr><td>Colaborador que enviou ao estoque</td><td>${envios.length?esc(envios.join(', ')):'—'}</td></tr>
+        <tr><td>Observações gerais</td><td>${esc(m.observacoes||'—')}</td></tr></table>
+        ${er.length?`<table class="tab" style="margin-top:10px"><tr><th>Data</th><th>Tipos</th><th>Enviado por</th><th>Identificado por</th><th>Descrição da ocorrência</th></tr>
+          ${er.map(e=>`<tr><td>${fmtData(e.data_identificacao)}</td><td>${esc(e.tipos.join(', '))}</td><td>${esc(e.colaborador_envio)}</td><td>${esc(e.responsavel)}</td><td>${esc(e.descricao||'—')}</td></tr>`).join('')}</table>`:''}
+      </div>
+      <div class="rel-sec"><h4>Resultado final</h4><table class="kv">
+        <tr><td>Status do movimento</td><td>${statusTxt(m)}</td></tr>
+        <tr><td>Data e horário da finalização</td><td>${m.fim?fmtDH(m.fim):'—'}${m.finalizado_por?` (registrado por ${esc(m.finalizado_por)})`:''}</td></tr>
+        <tr><td>Tempo total utilizado</td><td>${m.status==='cancelado'?'—':fmtMin(dur)}</td></tr>
+        <tr><td>Comparação com a média geral</td><td>${media&&m.status==='finalizado'? (dur<=media?`<span class="sobe">${fmtMin(media-dur)} abaixo da média</span>`:`<span class="desce">${fmtMin(dur-media)} acima da média</span>`) : '—'}</td></tr>
+        ${m.quantidade&&m.status==='finalizado'&&dur>0?`<tr><td>Produtos por minuto</td><td>${fmtNum(m.quantidade/dur,2)}</td></tr>`:''}
+        <tr><td>Indicador de qualidade</td><td style="color:${er.length?'#d23c3c':'#1e9e5a'}">${er.length?'Movimento com ocorrências':'Movimento conforme, sem ocorrências'}</td></tr>
+        ${m.status==='cancelado'?`<tr><td>Motivo do cancelamento</td><td>${esc(m.cancelado_motivo||'')}</td></tr>`:''}</table></div>
+      <div class="rel-foot">Gerado em ${fmtDH(new Date())} por ${esc(S.usuario)} · Controle de Devoluções ao Estoque</div>
+    </div></div>`;
+}
+
+/* ---------- relatório consolidado ---------- */
+function dadosCons(r){
+  const per={tipo:r.tipo==='semanal'?'semana':'mes', ini:r.ini, fim:r.fim, colab:r.colab};
+  const movs=movsNoPeriodo(per); const c=calcular(movs);
+  const ant=periodoAnterior(per); const ca=calcular(movsNoPeriodo(ant));
+  const erros=movs.flatMap(m=>errosDe(m));
+  const porTipo={}, porLoja={}, porEnvio={};
+  erros.forEach(e=>e.tipos.forEach(t=>{ porTipo[t]=(porTipo[t]||0)+1; const l=e.loja||'(sem loja)'; porLoja[l]=(porLoja[l]||0)+1; porEnvio[e.colaborador_envio]=(porEnvio[e.colaborador_envio]||0)+1; }));
+  const porColab={}; movs.forEach(m=>{ const o=porColab[m.colaborador] ||= {fin:0,and:0,tempo:0,err:0}; if(m.status==='finalizado'){o.fin++;o.tempo+=duracaoMin(m);} else o.and++; if(errosDe(m).length) o.err++; });
+  return {per, movs, c, ant, ca, porTipo, porLoja, porEnvio, porColab};
+}
+function relConsHTML(r){
+  const d=dadosCons(r); const {c,ca}=d;
+  const ord=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+  const movsOrd=d.movs.slice().sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  return `<div class="rel">
+    <div class="rel-head"><div><div class="t">Relatório Consolidado ${r.tipo==='semanal'?'Semanal':'Mensal'} — Recebimento de Devoluções</div><div class="s">${esc(r.titulo)}</div></div>
+      <div class="rel-status" style="color:#0f2a4a">${c.finalizados} FINALIZADOS</div></div>
+    <div class="rel-body">
+      <div class="rel-kpis">
+        <div><span>Movimentos recebidos</span><b>${c.total}</b></div>
+        <div><span>Finalizados / em andamento</span><b>${c.finalizados} / ${c.andamento}</b></div>
+        <div><span>Tempo médio por movimento</span><b>${fmtMin(c.tempoMedio)}</b></div>
+        <div><span>Movimentos por hora</span><b>${fmtNum(c.porHora,2)}</b></div>
+        <div><span>Tempo total registrado</span><b>${fmtMin(c.tempoTotal)}</b></div>
+        <div><span>Produtos recebidos</span><b>${c.temProdutos?fmtNum(c.produtos,0):'—'}</b></div>
+        <div><span>Ocorrências de erro</span><b style="color:${c.ocorrencias?'#d23c3c':'#1e9e5a'}">${c.ocorrencias}</b></div>
+        <div><span>% movimentos com erros</span><b style="color:${c.comErro?'#d23c3c':'#1e9e5a'}">${fmtPct(c.pctErro)}</b></div>
+      </div>
+      <div class="rel-charts">
+        <div class="cb"><canvas id="rp-dias"></canvas></div>
+        <div class="cb"><canvas id="rp-pizza"></canvas></div>
+      </div>
+      <div class="rel-sec"><h4>Comparativo com o período anterior (${fmtData(d.ant.ini)} a ${fmtData(addDias(d.ant.fim,-1))})</h4>
+        <table class="tab"><tr><th>Indicador</th><th class="num">Atual</th><th class="num">Anterior</th><th class="num">Variação</th></tr>
+        ${[['Movimentos finalizados',c.finalizados,ca.finalizados,v=>v,false],['Movimentos por hora',c.porHora,ca.porHora,v=>fmtNum(v,2),false],['Tempo médio',c.tempoMedio||0,ca.tempoMedio||0,fmtMin,true],['% com erros',c.pctErro,ca.pctErro,fmtPct,true],['Ocorrências de erro',c.ocorrencias,ca.ocorrencias,v=>v,true]]
+          .map(l=>`<tr><td>${l[0]}</td><td class="num"><b>${l[3](l[1])}</b></td><td class="num">${l[3](l[2])}</td><td class="num">${variacao(l[1],l[2],l[4])}</td></tr>`).join('')}</table></div>
+      <div class="grid2" style="margin-bottom:0">
+        <div class="rel-sec"><h4>Colaboradores do recebimento</h4>${Object.keys(d.porColab).length?`<table class="tab"><tr><th>Colaborador</th><th class="num">Finalizados</th><th class="num">Tempo médio</th><th class="num">Mov./hora</th></tr>
+          ${Object.entries(d.porColab).sort((a,b)=>b[1].fin-a[1].fin).map(([n,o])=>`<tr><td>${esc(n)}</td><td class="num">${o.fin}</td><td class="num">${fmtMin(o.fin?o.tempo/o.fin:null)}</td><td class="num">${fmtNum(o.tempo?o.fin/(o.tempo/60):0,2)}</td></tr>`).join('')}</table>`:'<div class="vazio">—</div>'}</div>
+        <div class="rel-sec"><h4>Erros por tipo</h4>${c.ocorrencias?`<table class="tab"><tr><th>Tipo</th><th class="num">Ocorrências</th><th class="num">%</th></tr>
+          ${ord(d.porTipo).map(([t,v])=>`<tr><td>${esc(t)}</td><td class="num">${v}</td><td class="num">${fmtPct(v/c.ocorrencias*100)}</td></tr>`).join('')}</table>`:'<div class="aviso ok">Nenhum erro registrado no período.</div>'}</div>
+        <div class="rel-sec"><h4>Ranking de lojas / PDV</h4>${c.ocorrencias?`<table class="tab"><tr><th>Loja</th><th class="num">Ocorrências</th></tr>${ord(d.porLoja).map(([t,v])=>`<tr><td>${esc(t)}</td><td class="num">${v}</td></tr>`).join('')}</table>`:'<div class="vazio">—</div>'}</div>
+        <div class="rel-sec"><h4>Erros por colaborador que enviou</h4>${c.ocorrencias?`<table class="tab"><tr><th>Colaborador</th><th class="num">Ocorrências</th></tr>${ord(d.porEnvio).map(([t,v])=>`<tr><td>${esc(t)}</td><td class="num">${v}</td></tr>`).join('')}</table>`:'<div class="vazio">—</div>'}</div>
+      </div>
+      <div class="rel-sec"><h4>Movimentos do período (${movsOrd.length})</h4>${movsOrd.length?`<div class="tabela-wrap"><table class="tab"><tr><th>Movimento</th><th>Loja</th><th>Data</th><th>Início</th><th>Fim</th><th class="num">Tempo</th><th class="num">Produtos</th><th>Colaborador</th><th>Erros</th><th>Status</th></tr>
+        ${movsOrd.map(m=>`<tr><td>${esc(m.numero)}</td><td>${esc(m.loja||'—')}</td><td>${fmtData(m.inicio)}</td><td>${fmtHora(m.inicio)}</td><td>${m.fim?fmtHora(m.fim):'—'}</td><td class="num">${fmtMin(duracaoMin(m))}</td><td class="num">${m.quantidade??'—'}</td><td>${esc(m.colaborador)}</td><td>${errosDe(m).length?esc([...new Set(errosDe(m).flatMap(e=>e.tipos))].join(', ')):'—'}</td><td>${statusTxt(m)}</td></tr>`).join('')}</table></div>`:'<div class="vazio">Nenhum movimento cadastrado no período.</div>'}</div>
+      <div class="rel-foot">Gerado em ${fmtDH(new Date())} por ${esc(S.usuario)} · Somente dados efetivamente cadastrados · Movimentos em andamento não entram nas métricas de produtividade</div>
+    </div></div>`;
+}
+function desenharGraficosCons(r, pre){
+  const d=dadosCons(r);
+  barrasPorDia(pre+'-dias', d.per, d.movs, false);
+  charts[pre+'-dias'].options.plugins.title={display:true,text:'Movimentos por dia'}; charts[pre+'-dias'].options.animation=false; charts[pre+'-dias'].update('none');
+  pizzaErros(pre+'-pizza', d.c);
+  charts[pre+'-pizza'].options.plugins.title={display:true,text:'Com e sem erros'}; charts[pre+'-pizza'].options.animation=false; charts[pre+'-pizza'].update('none');
+}
+
+/* ---------- exportações ---------- */
+function pdfBase(titulo, sub){
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm', format:'a4'});
+  const W=doc.internal.pageSize.getWidth();
+  doc.setFillColor(15,42,74); doc.rect(0,0,W,26,'F');
+  doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.text(titulo,12,12);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(sub,12,19);
+  doc.setTextColor(28,37,51);
+  return doc;
+}
+function pdfRodape(doc){
+  const n=doc.getNumberOfPages(), W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(107,118,133);
+    doc.text(`Controle de Devoluções ao Estoque · gerado em ${fmtDH(new Date())} por ${S.usuario}`,12,H-7); doc.text(`Página ${i} de ${n}`,W-12,H-7,{align:'right'}); }
+}
+const limpa = s => String(s??'').replace(/<[^>]+>/g,'');
+function pdfSecao(doc, titulo, linhas, y, opts={}){
+  doc.autoTable({startY:y, head: opts.head ? [opts.head] : [[{content:titulo, colSpan:2}]], body:linhas, theme:'grid',
+    headStyles:{fillColor:[29,78,137], textColor:255, fontStyle:'bold'}, styles:{fontSize:9, cellPadding:2.2},
+    columnStyles: opts.head ? {} : {0:{cellWidth:70, textColor:[107,118,133]}, 1:{fontStyle:'bold'}}, margin:{left:12,right:12}});
+  return doc.lastAutoTable.finalY + 5;
+}
+function exportarPdfMov(m){
+  const er=errosDe(m); const ocorr=qtdOcorrencias(er); const dur=duracaoMin(m);
+  const doc=pdfBase('Relatório de Recebimento de Devolução', `Movimento nº ${m.numero} · ${fmtData(m.inicio)} · ${statusTxt(m)}`);
+  let y=34;
+  y=pdfSecao(doc,'IDENTIFICAÇÃO',[['Número do movimento',m.numero],['Data do recebimento',fmtData(m.inicio)],['Loja / PDV',m.loja||'—']],y);
+  y=pdfSecao(doc,'DADOS OPERACIONAIS',[['Horário inicial',fmtHora(m.inicio)],['Horário final',m.fim?fmtDH(m.fim):'—'],['Tempo total de atendimento',m.status==='cancelado'?'—':fmtMin(dur)],['Quantidade de produtos',m.quantidade??'Não informada'],['Colaborador do recebimento',m.colaborador]],y);
+  y=pdfSecao(doc,'CONTROLE DE QUALIDADE',[['Existência de erros',er.length?`Sim — ${ocorr} ocorrência(s)`:'Não'],['Tipos de erros',[...new Set(er.flatMap(e=>e.tipos))].join(', ')||'—'],['Colaborador que enviou ao estoque',[...new Set(er.map(e=>e.colaborador_envio))].join(', ')||'—'],['Observações gerais',m.observacoes||'—']],y);
+  if(er.length) y=pdfSecao(doc,'',er.map(e=>[fmtData(e.data_identificacao),e.tipos.join(', '),e.colaborador_envio,e.responsavel,e.descricao||'—']),y,{head:['Data','Tipos','Enviado por','Identificado por','Descrição']});
+  const fin=ativos().filter(x=>x.status==='finalizado'); const media=fin.length? fin.reduce((s,x)=>s+duracaoMin(x),0)/fin.length : null;
+  y=pdfSecao(doc,'RESULTADO FINAL',[['Status do movimento',statusTxt(m)],['Data e horário da finalização',m.fim?fmtDH(m.fim):'—'],['Tempo total utilizado',m.status==='cancelado'?'—':fmtMin(dur)],
+    ['Média geral por movimento',fmtMin(media)],['Indicador de qualidade',er.length?'Movimento com ocorrências':'Movimento conforme, sem ocorrências']],y);
+  pdfRodape(doc); doc.save(`relatorio-movimento-${m.numero}.pdf`);
+}
+function exportarPdfCons(r){
+  const d=dadosCons(r); const {c,ca}=d;
+  const doc=pdfBase(`Relatório Consolidado ${r.tipo==='semanal'?'Semanal':'Mensal'}`, `Recebimento de devoluções · ${r.titulo}`);
+  let y=34;
+  doc.autoTable({startY:y, body:[[ 'Movimentos recebidos', c.total, 'Finalizados', c.finalizados, 'Em andamento', c.andamento],
+    ['Tempo médio', fmtMin(c.tempoMedio), 'Movimentos/hora', fmtNum(c.porHora,2), 'Tempo total', fmtMin(c.tempoTotal)],
+    ['Produtos recebidos', c.temProdutos?fmtNum(c.produtos,0):'—', 'Ocorrências de erro', c.ocorrencias, '% com erros', fmtPct(c.pctErro)]],
+    theme:'grid', styles:{fontSize:9,cellPadding:2.5}, columnStyles:{0:{textColor:[107,118,133]},1:{fontStyle:'bold'},2:{textColor:[107,118,133]},3:{fontStyle:'bold'},4:{textColor:[107,118,133]},5:{fontStyle:'bold'}}, margin:{left:12,right:12}});
+  y=doc.lastAutoTable.finalY+5;
+  const c1=document.getElementById('rp-dias'), c2=document.getElementById('rp-pizza');
+  if(c1 && c2){ try{ doc.addImage(c1.toDataURL('image/png',1),'PNG',12,y,118,58); doc.addImage(c2.toDataURL('image/png',1),'PNG',134,y,64,58); y+=63; }catch(e){ console.warn(e); } }
+  y=pdfSecao(doc,'',[['Movimentos finalizados',c.finalizados,ca.finalizados,limpa(variacao(c.finalizados,ca.finalizados))],['Movimentos por hora',fmtNum(c.porHora,2),fmtNum(ca.porHora,2),limpa(variacao(c.porHora,ca.porHora))],
+    ['Tempo médio',fmtMin(c.tempoMedio),fmtMin(ca.tempoMedio),limpa(variacao(c.tempoMedio||0,ca.tempoMedio||0,true))],['% com erros',fmtPct(c.pctErro),fmtPct(ca.pctErro),limpa(variacao(c.pctErro,ca.pctErro,true))]],y,{head:['Comparativo','Atual','Período anterior','Variação']});
+  const ord=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+  if(Object.keys(d.porColab).length) y=pdfSecao(doc,'',Object.entries(d.porColab).sort((a,b)=>b[1].fin-a[1].fin).map(([n,o])=>[n,o.fin,o.and,fmtMin(o.fin?o.tempo/o.fin:null),fmtNum(o.tempo?o.fin/(o.tempo/60):0,2)]),y,{head:['Colaborador do recebimento','Finalizados','Em andamento','Tempo médio','Mov./hora']});
+  if(c.ocorrencias){
+    y=pdfSecao(doc,'',ord(d.porTipo).map(([t,v])=>[t,v,fmtPct(v/c.ocorrencias*100)]),y,{head:['Tipo de erro','Ocorrências','%']});
+    y=pdfSecao(doc,'',ord(d.porLoja).map(([t,v],i)=>[`${i+1}º`,t,v]),y,{head:['#','Loja / PDV','Ocorrências']});
+    y=pdfSecao(doc,'',ord(d.porEnvio).map(([t,v])=>[t,v]),y,{head:['Colaborador que enviou','Ocorrências']});
+  }
+  const movsOrd=d.movs.slice().sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  if(movsOrd.length) pdfSecao(doc,'',movsOrd.map(m=>[m.numero,m.loja||'—',fmtData(m.inicio),fmtHora(m.inicio),m.fim?fmtHora(m.fim):'—',fmtMin(duracaoMin(m)),m.quantidade??'—',m.colaborador,errosDe(m).length?qtdOcorrencias(errosDe(m)):'—',statusTxt(m)]),y,
+    {head:['Mov.','Loja','Data','Início','Fim','Tempo','Prod.','Colaborador','Erros','Status']});
+  pdfRodape(doc); doc.save(`relatorio-${r.tipo}-${r.referencia}.pdf`);
+}
+function linhasMovExcel(lista){
+  return lista.map(m=>({'Número do movimento':m.numero, 'Loja/PDV':m.loja||'', 'Data':fmtData(m.inicio), 'Hora inicial':fmtHora(m.inicio), 'Hora final':m.fim?fmtHora(m.fim):'', 'Data final':m.fim?fmtData(m.fim):'',
+    'Tempo (min)': m.status==='cancelado'?'':Math.round(duracaoMin(m)), 'Colaborador recebimento':m.colaborador, 'Quantidade produtos':m.quantidade??'', 'Status':statusTxt(m),
+    'Qtd. erros':qtdOcorrencias(errosDe(m)), 'Tipos de erro':[...new Set(errosDe(m).flatMap(e=>e.tipos))].join(', '), 'Colaborador que enviou':[...new Set(errosDe(m).map(e=>e.colaborador_envio))].join(', '),
+    'Observações':m.observacoes||'', 'Cadastrado por':m.criado_por||'', 'Cadastrado em':fmtDH(m.criado_em), 'Finalizado em':m.finalizado_em?fmtDH(m.finalizado_em):''}));
+}
+function linhasErroExcel(lista){
+  return lista.map(e=>({'Número do movimento':e.numero_movimento, 'Data identificação':fmtData(e.data_identificacao), 'Loja/PDV':e.loja||'', 'Tipos de erro':e.tipos.join(', '), 'Qtd.':e.tipos.length,
+    'Colaborador que enviou':e.colaborador_envio, 'Responsável identificação':e.responsavel, 'Descrição':e.descricao||'', 'Registrado por':e.criado_por||'', 'Registrado em':fmtDH(e.criado_em)}));
+}
+function baixarExcel(nome, abas){
+  const wb=XLSX.utils.book_new();
+  for(const [titulo, linhas] of abas){ const ws = Array.isArray(linhas[0]) ? XLSX.utils.aoa_to_sheet(linhas) : XLSX.utils.json_to_sheet(linhas.length?linhas:[{'(sem dados)':''}]);
+    const cols = Array.isArray(linhas[0]) ? [{wch:32},{wch:20},{wch:20},{wch:16}] : Object.keys(linhas[0]||{}).map(k=>({wch:Math.min(40,Math.max(k.length+2, ...linhas.map(l=>String(l[k]??'').length+1)))}));
+    ws['!cols']=cols; XLSX.utils.book_append_sheet(wb, ws, titulo.slice(0,31)); }
+  XLSX.writeFile(wb, nome);
+}
+function exportarExcelRel(r){
+  if(r.tipo==='individual'){ const m=S.movs.find(x=>x.id===r.movId); baixarExcel(`movimento-${m.numero}.xlsx`, [['Movimento', linhasMovExcel([m])], ['Erros', linhasErroExcel(errosDe(m))]]); return; }
+  const d=dadosCons(r); const c=d.c;
+  const resumo=[['Relatório', r.titulo],['Período', `${fmtData(r.ini)} a ${fmtData(addDias(r.fim,-1))}`],['Movimentos recebidos',c.total],['Finalizados',c.finalizados],['Em andamento',c.andamento],
+    ['Tempo total (min)',Math.round(c.tempoTotal)],['Tempo médio (min)',c.tempoMedio!=null?Math.round(c.tempoMedio*10)/10:''],['Movimentos por hora',Math.round(c.porHora*100)/100],['Média diária',Math.round(c.mediaDiaria*10)/10],
+    ['Produtos recebidos',c.temProdutos?c.produtos:''],['Ocorrências de erro',c.ocorrencias],['Movimentos com erros',c.comErro],['% com erros',Math.round(c.pctErro*10)/10],['Gerado em',fmtDH(new Date())],['Gerado por',S.usuario]];
+  baixarExcel(`relatorio-${r.tipo}-${r.referencia}.xlsx`, [['Resumo', resumo], ['Movimentos', linhasMovExcel(d.movs.slice().sort((a,b)=>a.inicio.localeCompare(b.inicio)))], ['Erros', linhasErroExcel(d.movs.flatMap(m=>errosDe(m)))]]);
+}
+function imprimir(el){
+  $$('.alvo-impressao').forEach(x=>x.classList.remove('alvo-impressao'));
+  el.classList.add('alvo-impressao'); document.body.classList.add('imprimindo');
+  const fim=()=>{ document.body.classList.remove('imprimindo'); el.classList.remove('alvo-impressao'); window.removeEventListener('afterprint',fim); };
+  window.addEventListener('afterprint',fim);
+  setTimeout(()=>window.print(),50);
+}
+
+/* ---------- conferência ao finalizar / detalhe ---------- */
+function abrirConferencia(id){
+  const m=S.movs.find(x=>x.id===id); if(!m) return;
+  abrirModal(`Conferência — movimento ${esc(m.numero)}`, relMovHTML(m), [
+    {t:'Registrar erro', cls:'vermelho', f:()=>irErroDoMov(id), esq:true},
+    {t:'Imprimir', f:()=>{ registrarRelatorio({tipo:'individual',referencia:m.numero,titulo:`Movimento ${m.numero}`}); imprimir($('#modalBody')); }},
+    {t:'Exportar PDF', cls:'prim', f:()=>{ registrarRelatorio({tipo:'individual',referencia:m.numero,titulo:`Movimento ${m.numero}`}); exportarPdfMov(m); }},
+    {t:'Concluir', cls:'verde', f:fecharModal}], true);
+}
+function abrirDetalhe(id){
+  const m=S.movs.find(x=>x.id===id); if(!m) return;
+  const aud=S.audit.filter(a=>a.registro_id===id);
+  const nomeAcao={inicio_recebimento:'Recebimento iniciado', cadastro_finalizado:'Movimento cadastrado já finalizado', finalizacao:'Recebimento finalizado', edicao:'Dados alterados',
+    cancelamento:'Movimento cancelado', registro_erro:'Erro registrado', exclusao_erro:'Registro de erro excluído'};
+  const fv=(k,v)=>{ if(v==null||v==='') return '—'; if(k==='inicio'||k==='fim'||k.endsWith('_em')) return fmtDH(v); if(Array.isArray(v)) return v.join(', '); return String(v); };
+  const audHTML = aud.length ? aud.map(a=>{
+    const mud = a.acao==='edicao' && a.depois ? `<ul>${Object.keys(a.depois).map(k=>`<li>${CAMPOS_ROT[k]||k}: <s>${esc(fv(k,a.antes?.[k]))}</s> → <b>${esc(fv(k,a.depois[k]))}</b></li>`).join('')}</ul>`
+      : a.acao==='registro_erro' && a.depois ? `<div>${esc((a.depois.tipos||[]).join(', '))} — enviado por ${esc(a.depois.colaborador_envio||'')}</div>` : '';
+    return `<div class="audit-item"><b>${nomeAcao[a.acao]||a.acao}</b> <span class="q">· ${fmtDH(a.quando)} · ${esc(a.usuario||'')}</span>${a.motivo?`<div>Motivo: ${esc(a.motivo)}</div>`:''}${mud}</div>`; }).join('')
+    : '<div class="vazio">Sem registros.</div>';
+  const exclu = S.erros.filter(e=>e.movimento_id===id && e.excluido);
+  abrirModal(`Movimento ${esc(m.numero)}`, relMovHTML(m) +
+    (exclu.length?`<div class="aviso alerta" style="margin-top:12px">${exclu.length} registro(s) de erro excluído(s): ${exclu.map(e=>`${esc(e.tipos.join(', '))} (motivo: ${esc(e.excluido_motivo)})`).join('; ')}</div>`:'') +
+    `<h3 style="color:var(--azul);font-size:15px;margin:18px 0 10px">Histórico de alterações e operações</h3>${audHTML}
+     <div class="neutro" style="font-size:12px">Cadastrado em ${fmtDH(m.criado_em)} por ${esc(m.criado_por||'—')}${m.atualizado_em?` · última alteração em ${fmtDH(m.atualizado_em)} por ${esc(m.atualizado_por)}`:''}</div>`,
+    [{t:'Editar', f:()=>abrirEdicao(id), esq:true, oculto:m.status==='cancelado'},
+     {t:'Finalizar', cls:'prim', f:()=>abrirFinalizar(id), oculto:m.status!=='andamento'},
+     {t:'Registrar erro', f:()=>irErroDoMov(id), oculto:m.status==='cancelado'},
+     {t:'Imprimir', f:()=>imprimir($('#modalBody'))},
+     {t:'Exportar PDF', cls:'prim', f:()=>{ registrarRelatorio({tipo:'individual',referencia:m.numero,titulo:`Movimento ${m.numero}`}); exportarPdfMov(m); }},
+     {t:'Fechar', f:fecharModal}], true);
+}
+
+/* =====================================================================
+   7. HISTÓRICO
+   ===================================================================== */
+function histFiltrados(){
+  const num=normNum($('#hNumero').value), de=parseYmd($('#hDe').value), ate=parseYmd($('#hAte').value);
+  const colab=$('#hColab').value, envio=$('#hEnvio').value, st=$('#hStatus').value, er=$('#hErros').value, loja=$('#hLoja').value;
+  return S.movs.filter(m=>{
+    const d=new Date(m.inicio);
+    if(num && !normNum(m.numero).includes(num)) return false;
+    if(de && d<de) return false; if(ate && d>=addDias(ate,1)) return false;
+    if(colab && m.colaborador!==colab) return false;
+    if(loja && (m.loja||'')!==loja) return false;
+    if(st && m.status!==st) return false;
+    const e=errosDe(m);
+    if(er==='com' && !e.length) return false; if(er==='sem' && e.length) return false;
+    if(envio && !e.some(x=>x.colaborador_envio===envio)) return false;
+    return true;
+  }).sort((a,b)=>b.inicio.localeCompare(a.inicio));
+}
+function renderHistorico(){
+  const l=histFiltrados();
+  $('#hTotal').textContent=`${l.length} movimento(s) encontrado(s)`;
+  $('#hist-lista').innerHTML=tabelaMovs(l.slice(0,1000)) + (l.length>1000?'<div class="vazio">Mostrando os 1000 mais recentes. Refine a busca ou exporte para Excel.</div>':'');
+}
+
+/* =====================================================================
+   8. CONFIGURAÇÕES
+   ===================================================================== */
+function renderConfig(){
+  $('#cLimite').value=S.cfg.limiteAtraso; $('#cCategorias').value=S.cfg.categorias.join('\n'); $('#cLojas').value=(S.cfg.lojas||[]).join('\n');
+  $('#cfg-info').innerHTML=`<table class="kv">
+    <tr><td>Armazenamento</td><td>${NUVEM?'Banco de dados na nuvem (Supabase)':'<span style="color:#9a5a05">Modo local — os dados ficam apenas neste navegador</span>'}</td></tr>
+    <tr><td>Versão</td><td>${APP_VERSAO}</td></tr>
+    <tr><td>Usuário atual</td><td>${esc(S.usuario)}</td></tr>
+    <tr><td>Movimentos cadastrados</td><td>${S.movs.length}</td></tr>
+    <tr><td>Registros de erro</td><td>${S.erros.filter(e=>!e.excluido).length}</td></tr>
+    <tr><td>Operações auditadas</td><td>${S.audit.length}</td></tr></table>`;
+  $('#cfg-audit').innerHTML = S.audit.slice(0,15).map(a=>`<div class="audit-item"><b>${esc(a.acao.replace(/_/g,' '))}</b> · mov. ${esc(a.numero_movimento||'—')} <span class="q">· ${fmtDH(a.quando)} · ${esc(a.usuario||'')}</span>${a.motivo?`<div>Motivo: ${esc(a.motivo)}</div>`:''}</div>`).join('') || '<div class="vazio">Nenhuma operação ainda.</div>';
+  $('#btnSair').style.display = NUVEM?'':'none';
+}
+async function salvarConfig(){
+  const lim=parseInt($('#cLimite').value,10); if(!(lim>0)) return toast('Limite de atraso inválido.','erro');
+  const cats=[...new Set($('#cCategorias').value.split('\n').map(s=>s.trim()).filter(Boolean))]; if(!cats.length) return toast('Informe ao menos uma categoria de erro.','erro');
+  const lojas=[...new Set($('#cLojas').value.split('\n').map(s=>s.trim()).filter(Boolean))];
+  try{
+    const antes={limiteAtraso:S.cfg.limiteAtraso, categorias:S.cfg.categorias, lojas:S.cfg.lojas};
+    await DB.salvarCfg('limiteAtraso',lim); await DB.salvarCfg('categorias',cats); await DB.salvarCfg('lojas',lojas);
+    await registrarAuditoria('config',{id:null,numero:null},'configuracoes',antes,{limiteAtraso:lim,categorias:cats,lojas},null);
+    toast('Configurações salvas.','ok'); await carregarTudo(); montarTiposErro(); renderConfig();
+  }catch(e){ toast(e.message,'erro'); }
+}
+
+/* =====================================================================
+   MODAL
+   ===================================================================== */
+function abrirModal(titulo, corpo, botoes=[], largo=false){
+  $('#modalTit').innerHTML=titulo; $('#modalBody').innerHTML=corpo; $('#modal').classList.toggle('largo',!!largo);
+  const foot=$('#modalFoot'); foot.innerHTML='';
+  botoes.filter(b=>!b.oculto).forEach(b=>{ const el=document.createElement('button'); el.className='btn '+(b.cls||''); el.textContent=b.t; if(b.esq) el.style.marginRight='auto'; el.onclick=b.f; foot.appendChild(el); });
+  $('#modalFundo').classList.add('aberto');
+}
+function fecharModal(){ $('#modalFundo').classList.remove('aberto'); }
+
+/* =====================================================================
+   USUÁRIO / LOGIN / INÍCIO
+   ===================================================================== */
+function pedirNome(obrigatorio){
+  abrirModal('Quem está usando o sistema?', `<p>Seu nome fica registrado em cada cadastro, finalização e correção (auditoria).</p>
+    <div class="form" style="grid-template-columns:1fr"><label><span class="req">Seu nome</span><input id="nmNome" list="dlColabs" value="${esc(S.usuario)}"></label></div>`,
+    [...(obrigatorio?[]:[{t:'Cancelar', f:fecharModal}]), {t:'Confirmar', cls:'prim', f:()=>{ const n=$('#nmNome').value.trim(); if(n.length<2) return toast('Informe seu nome.','erro');
+      S.usuario=n; localStorage.setItem('devol:usuario',n); $('#userNome').textContent=n; fecharModal(); renderizar(); }}]);
+  $('#modalX').style.display = obrigatorio?'none':''; setTimeout(()=>$('#nmNome').focus(),50);
+}
+async function entrarNoApp(){
+  $('#login').style.display='none'; $('#app').style.display='block';
+  $('#modoTag').className='modo '+(NUVEM?'nuvem':'local'); $('#modoTag').textContent=NUVEM?'Banco na nuvem':'Modo local';
+  $('#versaoTxt').textContent='Versão '+APP_VERSAO;
+  montarFiltro($('#f-dash'),'dash',{padrao:'mes', onChange:renderDashboard});
+  montarFiltro($('#f-prod'),'prod',{padrao:'mes', onChange:renderProdutividade});
+  montarFiltro($('#f-err'),'err',{padrao:'mes', colab:false, onChange:renderErros,
+    extra:`<label>Loja / PDV <select id="errLoja"><option value="">Todas</option></select></label><label>Tipo de erro <select id="errTipo"><option value="">Todos</option></select></label>`});
+  try{ await carregarTudo(); } catch(e){ console.error(e); toast(traduzErro(e).message,'erro'); }
+  montarTiposErro(); limparFormMov();
+  S.usuario = localStorage.getItem('devol:usuario')||'';
+  $('#userNome').textContent = S.usuario||'—';
+  const pg=location.hash.replace('#',''); ir(TITULOS[pg]?pg:'dashboard');
+  if(!S.usuario) pedirNome(true);
+  if(NUVEM) setInterval(async()=>{ if($('#modalFundo').classList.contains('aberto')) return; try{ await carregarTudo(); if(!['cadastro','erros','relatorios'].includes(paginaAtual)) renderizar(); }catch(e){} }, 60000);
+}
+async function iniciar(){
+  if(window.Chart){ Chart.defaults.font.family='"Segoe UI",Roboto,Arial,sans-serif'; Chart.defaults.color='#3b4656'; }
+  if(!NUVEM) return entrarNoApp();
+  sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  const {data:{session}} = await sb.auth.getSession();
+  if(session) return entrarNoApp();
+  $('#login').style.display='flex';
+}
+
+/* ---------- eventos ---------- */
+$('#nav').addEventListener('click', e=>{ const a=e.target.closest('a[data-pg]'); if(a){ e.preventDefault(); ir(a.dataset.pg); } });
+document.addEventListener('click', e=>{ const a=e.target.closest('[data-ir]'); if(a){ e.preventDefault(); fecharModal(); ir(a.dataset.ir); } });
+$('#menuBtn').onclick=()=>$('#aside').classList.toggle('aberto');
+$('#trocarUser').onclick=()=>pedirNome(false);
+$('#modalX').onclick=fecharModal;
+$('#modalFundo').addEventListener('mousedown', e=>{ if(e.target.id==='modalFundo' && $('#modalX').style.display!=='none') fecharModal(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && $('#modalX').style.display!=='none') fecharModal(); });
+$('#btnIniciar').onclick=()=>salvarNovoMov(false);
+$('#btnFinalizarNovo').onclick=()=>salvarNovoMov(true);
+$('#btnLimpar').onclick=limparFormMov;
+$('#mNumero').addEventListener('input', verificarDuplicado);
+$('#formMov').addEventListener('submit', e=>e.preventDefault());
+$('#eNumero').addEventListener('change', mostrarInfoMovErro);
+$('#eNumero').addEventListener('input', ()=>{ if(buscarMovPorNumero($('#eNumero').value)) mostrarInfoMovErro(); else $('#eMovInfo').innerHTML=''; });
+$('#btnSalvarErro').onclick=salvarErro;
+$('#btnLimparErro').onclick=()=>{ $('#formErro').reset(); $('#eData').value=ymd(new Date()); $('#eResp').value=S.usuario; $('#eMovInfo').innerHTML=''; };
+$('#formErro').addEventListener('submit', e=>e.preventDefault());
+$('#rTipo').onchange=ajustarCamposRel;
+$('#btnGerarRel').onclick=gerarRelatorio;
+$('#relPdf').onclick=()=>{ if(!relAtual) return; if(relAtual.tipo==='individual') exportarPdfMov(S.movs.find(x=>x.id===relAtual.movId)); else exportarPdfCons(relAtual); };
+$('#relXls').onclick=()=>relAtual && exportarExcelRel(relAtual);
+$('#relPrint').onclick=()=>relAtual && imprimir($('#rel-preview'));
+['hNumero','hDe','hAte','hColab','hEnvio','hStatus','hErros','hLoja'].forEach(id=>$('#'+id).addEventListener(id==='hNumero'?'input':'change', renderHistorico));
+$('#hLimpar').onclick=()=>{ ['hNumero','hDe','hAte','hColab','hEnvio','hStatus','hErros','hLoja'].forEach(id=>$('#'+id).value=''); renderHistorico(); };
+$('#hExcel').onclick=()=>{ const l=histFiltrados(); const ids=new Set(l.map(m=>m.id)); baixarExcel(`historico-movimentos-${ymd(new Date())}.xlsx`, [['Movimentos', linhasMovExcel(l)], ['Erros', linhasErroExcel(S.erros.filter(e=>!e.excluido && ids.has(e.movimento_id)))]]); };
+$('#btnSalvarCfg').onclick=salvarConfig;
+$('#btnBackup').onclick=()=>{ const blob=new Blob([JSON.stringify({versao:APP_VERSAO, exportado_em:agoraISO(), movimentos:S.movs, erros:S.erros, auditoria:S.audit, relatorios:S.rels, config:S.cfg},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`backup-devolucoes-${ymd(new Date())}.json`; a.click(); URL.revokeObjectURL(a.href); };
+$('#btnSair').onclick=async()=>{ if(sb) await sb.auth.signOut(); location.reload(); };
+$('#loginForm').addEventListener('submit', async e=>{
+  e.preventDefault(); const u=$('#lgUser').value.trim(), s=$('#lgSenha').value;
+  const email = u.includes('@') ? u : `${u.toLowerCase()}@${CONFIG.DOMINIO_LOGIN}`;
+  $('#lgMsg').innerHTML='<div class="aviso info">Entrando...</div>';
+  const {error}=await sb.auth.signInWithPassword({email, password:s});
+  if(error){ $('#lgMsg').innerHTML='<div class="aviso erro">Usuário ou senha incorretos.</div>'; return; }
+  $('#lgMsg').innerHTML=''; entrarNoApp();
+});
+window.addEventListener('hashchange', ()=>{ const pg=location.hash.replace('#',''); if(TITULOS[pg] && pg!==paginaAtual) ir(pg); });
+iniciar();
+</script>
+</body>
+</html>
