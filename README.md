@@ -4,17 +4,17 @@ Sistema web em um único `index.html` (JavaScript puro, sem build), no mesmo pad
 
 ## Arquivos
 - `index.html`: o sistema inteiro (8 telas do menu lateral).
-- `supabase-schema.sql`: as tabelas (`dev_movimentos`, `dev_erros`, `dev_auditoria`, `dev_relatorios`, `dev_config`) e a segurança (RLS). Só usuários logados acessam. Nenhuma tabela aceita exclusão, e a auditoria não aceita alteração.
+- `supabase-schema.sql`: as tabelas (`movimentos`, `erros`, `auditoria`, `relatorios`, `config`), todas na pasta (schema) `devolucoes`, e a segurança (RLS). Só usuários logados acessam. Nenhuma tabela aceita exclusão, e a auditoria não aceita alteração.
 
-## Modos de funcionamento
-- **Modo local**: é o que vale quando `SUPABASE_URL` e `SUPABASE_ANON_KEY` estão vazios no topo do script. Os dados ficam só no navegador e servem apenas para testes.
-- **Banco na nuvem**: basta preencher os dois campos no objeto `CONFIG` dentro do `index.html`. Aparece a tela de login (Supabase Auth). O usuário `estoque` é convertido em `estoque@estoque.local`.
+## Banco de dados
+- O banco fica no projeto Supabase do Pautas (`dsxotthnlhlsblorlvxe`, São Paulo), mas numa pasta separada, `devolucoes`. As tabelas do schema `public` não são tocadas.
+- O login é o mesmo do Pautas: o usuário `estoque` é convertido em `estoque@estoque.local`.
+- O schema `devolucoes` precisa estar liberado em Settings → API → Exposed schemas, e o `public` tem que continuar na lista.
+- **Modo local**: se `SUPABASE_URL` e `SUPABASE_ANON_KEY` ficarem vazios, os dados vão só para o navegador. Serve apenas para testes.
 
-## Para colocar no ar
-1. No painel do Supabase, abra o SQL Editor, cole o `supabase-schema.sql` e clique em Run.
-2. Preencha `CONFIG.SUPABASE_URL` e `CONFIG.SUPABASE_ANON_KEY` no `index.html`.
-3. Crie um repositório no GitHub, envie o `index.html` e ative o GitHub Pages no branch `main`.
-4. A cada nova publicação, atualize `APP_VERSAO`.
+## Para publicar
+1. Crie um repositório no GitHub, envie o `index.html` e ative o GitHub Pages no branch `main`.
+2. A cada nova publicação, atualize `APP_VERSAO`.
 
 ## Regras implementadas
 - O número do movimento não pode se repetir: o sistema bloqueia na tela e também no banco (índice único, sem diferenciar maiúsculas de minúsculas).

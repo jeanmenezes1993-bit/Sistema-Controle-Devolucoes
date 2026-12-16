@@ -433,12 +433,14 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
    banco na nuvem com login.
    ===================================================================== */
 const CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: '',
+  // Projeto Supabase compartilhado com o Pautas; este sistema usa só a pasta (schema) "devolucoes"
+  SUPABASE_URL: 'https://dsxotthnlhlsblorlvxe.supabase.co',
+  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRzeG90dGhubGhsc2Jsb3JsdnhlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzNjg5ODYsImV4cCI6MjA5NTk0NDk4Nn0.cd1k_ueejID3oXq8hr8J5j7uUuUpKE7N10LH-laKZEQ',
+  SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-16.1';
-const T = {mov:'dev_movimentos', erro:'dev_erros', audit:'dev_auditoria', rel:'dev_relatorios', cfg:'dev_config'};
+const APP_VERSAO = '2026-12-16.2';
+const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
 const COR = {azul:'#1d4e89', azulEsc:'#0f2a4a', verde:'#1e9e5a', vermelho:'#d23c3c', laranja:'#e8890c', cinza:'#9aa5b4',
@@ -511,6 +513,7 @@ const DB = {
 };
 function traduzErro(e){
   if(e && e.code==='23505') return new Error('Já existe um movimento cadastrado com esse número.');
+  if(e && (e.code==='PGRST106' || /schema must be one of/i.test(e.message||''))) return new Error('A pasta "devolucoes" ainda não foi liberada no Supabase (Settings → API → Exposed schemas).');
   if(e && (e.code==='42P01' || /relation .* does not exist/i.test(e.message||''))) return new Error('As tabelas ainda não foram criadas no Supabase (rode o supabase-schema.sql).');
   if(e && /JWT|permission|row-level/i.test(e.message||'')) return new Error('Sem permissão no banco. Entre novamente no sistema.');
   return new Error(e?.message || 'Erro ao gravar no banco.');
@@ -1542,7 +1545,8 @@ async function entrarNoApp(){
   montarFiltro($('#f-prod'),'prod',{padrao:'mes', onChange:renderProdutividade});
   montarFiltro($('#f-err'),'err',{padrao:'mes', colab:false, onChange:renderErros,
     extra:`<label>Loja / PDV <select id="errLoja"><option value="">Todas</option></select></label><label>Tipo de erro <select id="errTipo"><option value="">Todos</option></select></label>`});
-  try{ await carregarTudo(); } catch(e){ console.error(e); toast(traduzErro(e).message,'erro'); }
+  try{ await carregarTudo(); } catch(e){ console.error(e); const msg=traduzErro(e).message; toast(msg,'erro');
+    $('.conteudo').insertAdjacentHTML('afterbegin',`<div class="aviso erro" style="margin-bottom:14px"><b>Não foi possível ler o banco de dados:</b> ${esc(msg)}</div>`); }
   montarTiposErro(); limparFormMov();
   S.usuario = localStorage.getItem('devol:usuario')||'';
   $('#userNome').textContent = S.usuario||'—';
@@ -1553,7 +1557,7 @@ async function entrarNoApp(){
 async function iniciar(){
   if(window.Chart){ Chart.defaults.font.family='"Segoe UI",Roboto,Arial,sans-serif'; Chart.defaults.color='#3b4656'; }
   if(!NUVEM) return entrarNoApp();
-  sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {db:{schema:CONFIG.SCHEMA}});
   const {data:{session}} = await sb.auth.getSession();
   if(session) return entrarNoApp();
   $('#login').style.display='flex';
