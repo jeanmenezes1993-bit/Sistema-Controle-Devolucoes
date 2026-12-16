@@ -237,7 +237,6 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
       <a data-pg="historico"><span class="n">7</span>Histórico de Movimentos</a>
       <a data-pg="config"><span class="n">8</span>Configurações</a>
     </nav>
-    <div class="aside-foot" id="versaoTxt"></div>
   </aside>
 
   <main>
@@ -245,7 +244,6 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
       <button id="menuBtn" aria-label="Menu">☰</button>
       <h2 id="tituloPg">Dashboard</h2>
       <div class="esp"></div>
-      <span class="modo" id="modoTag"></span>
       <div class="user-chip"><span class="nome-lbl">Usuário:</span> <b id="userNome">—</b> <button class="btn peq" id="trocarUser">Trocar</button></div>
     </div>
 
@@ -443,7 +441,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-16.8';
+const APP_VERSAO = '2026-12-16.9';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
@@ -1555,8 +1553,6 @@ function pedirNome(obrigatorio){
 }
 async function entrarNoApp(){
   $('#login').style.display='none'; $('#app').style.display='block';
-  $('#modoTag').className='modo '+(NUVEM?'nuvem':'local'); $('#modoTag').textContent=NUVEM?'Banco na nuvem':'Modo local';
-  $('#versaoTxt').textContent='Versão '+APP_VERSAO;
   montarFiltro($('#f-dash'),'dash',{padrao:'mes', onChange:renderDashboard});
   montarFiltro($('#f-prod'),'prod',{padrao:'mes', onChange:renderProdutividade});
   montarFiltro($('#f-err'),'err',{padrao:'mes', colab:false, onChange:renderErros,
