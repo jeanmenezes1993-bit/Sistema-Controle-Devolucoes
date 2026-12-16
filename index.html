@@ -270,7 +270,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
           <h3>Novo movimento</h3>
           <form class="form" id="formMov" autocomplete="off">
             <label><span class="req">Número do movimento</span><input id="mNumero" required></label>
-            <label>Loja / PDV <small>de onde veio a devolução</small><input id="mLoja" list="dlLojas"></label>
+            <label>Loja / PDV <small>de onde veio a devolução</small><select id="mLoja" class="sel-loja"></select></label>
             <label><span class="req">Data inicial do recebimento</span><input id="mData" type="date" required></label>
             <label><span class="req">Hora inicial</span><input id="mHoraIni" type="time"><small>Em branco = agora</small></label>
             <label>Hora final <small>preencha só se já terminou</small><input id="mHoraFim" type="time"></label>
@@ -308,7 +308,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
             <label><span class="req">Número do movimento</span><input id="eNumero" list="dlMovs" required></label>
             <label><span class="req">Data da identificação</span><input id="eData" type="date" required></label>
             <label class="meia"><span class="req">Colaborador que enviou o movimento ao estoque</span><input id="eColabEnvio" list="dlEnvios" required></label>
-            <label>Loja / PDV<input id="eLoja" list="dlLojas"></label>
+            <label>Loja / PDV<select id="eLoja" class="sel-loja"></select></label>
             <label class="meia"><span class="req">Responsável pela identificação</span><input id="eResp" list="dlColabs" required></label>
             <label class="full"><span class="req">Tipo de erro identificado</span><small>marque uma ou mais categorias</small><div class="check-grid" id="eTipos"></div></label>
             <label class="full">Descrição complementar <small>opcional</small><textarea id="eDesc"></textarea></label>
@@ -396,7 +396,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
             <div class="form" style="grid-template-columns:1fr">
               <label>Limite de tempo para considerar um recebimento atrasado (minutos)<input type="number" id="cLimite" min="1" step="1"></label>
               <label>Categorias de erro <small>uma por linha</small><textarea id="cCategorias" rows="6"></textarea></label>
-              <label>Lojas / PDV <small>uma por linha — aparecem como sugestão nos formulários</small><textarea id="cLojas" rows="6"></textarea></label>
+              <div class="aviso info" id="cLojasFixas"></div>
             </div>
             <div class="btns"><button class="btn prim" id="btnSalvarCfg">Salvar configurações</button></div>
           </div>
@@ -439,10 +439,32 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-16.3';
+const APP_VERSAO = '2026-12-16.4';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
+// Lista fixa de lojas / PDV (passada pelo usuário em 2026-12-16). Para incluir ou corrigir uma loja, altere aqui.
+const LOJAS_FIXAS = [
+  'VILA VELHA LOJA 1031','VILA VELHA LOJA 104E','VILA VELHA LOJA 1071','VILA VELHA QUIOSQUE 206','VILA VELHA QUIOSQUE 121','VILA VELHA QUIOSQUE 2021',
+  'VITÓRIA LOJA 116','VITÓRIA LOJA 410/411','VITÓRIA QUIOSQUE S134','SERRA LOJA 301E',
+  'MANAUS MANAUARA QUIOSQUE 758','MANAUS MANAUARA LOJA 90','MANAUS AMAZONAS QUIOSQUE A39','NATAL SHOPPING LOJA 378',
+  'BELÉM BOULEVARD LOJA 459','BELÉM BOULEVARD QUIOSQUE 103','BELÉM BOULEVARD FASHION LOJA 262','BELÉM PARQUE QUIOSQUE 07',
+  'GOIÂNIA FLAMBOYANT LOJA P438','GOIÂNIA FLAMBOYANT QUIOSQUE P04','GOIÂNIA FLAMBOYANT QUIOSQUE S10','GOIÂNIA SHOPPING LOJA 217','GOIÂNIA SHOPPING QUIOSQUE T18B',
+  'BELA VISTA LOJA 55','BELA VISTA QUIOSQUE 9.1','ARACAJU RIOMAR LOJA 143A','ARACAJU RIOMAR QUIOSQUE 202','ARACAJU JARDINS QUIOSQUE 50','ARACAJU JARDINS QUIOSQUE 25',
+  'FORTALEZA IGUATEMI LOJA 617','FORTALEZA IGUATEMI Q 160','FORTALEZA RIOMAR LOJA 2062',
+  'PARALELA FASHION LOJA F214','PARALELA QUIOSQUE 108','AEROPORTO LOJA 153','NORTE LOJA 1059','LAURO LOJA 1093','LAURO QUIOSQUE 107',
+  'SALVADOR MEGA STORE LOJA 1147','SALVADOR IPHONE QUIOSQUE 107','SALVADOR MINI MEGA LOJA 4003','SALVADOR FASHION 2074A','SALVADOR GALAXY QUIOSQUE 122',
+  'MACEIÓ PARQUE QUIOSQUE 04','MACEIÓ PARQUE LOJA 1042','MACEIÓ PARQUE LOJA 3080','FEIRA DE SANTANA LOJA 213','FEIRA DE SANTANA QUIOSQUE B23',
+  'TIJUCA QUIOSQUE 105','NITEROI LOJA SPN00313','NITEROI QUIOSQUE 108','BOTAFOGO LOJA 126','RIO DE JANEIRO DESIGN QUIOSQUE 3F',
+  'SHOPPING BARRA LOJA 437','SHOPPING BARRA LOJA 342','SHOPPING BARRA QUIOSQUE 120 SUL','SHOPPING BARRA QUIOSQUE 112 LESTE',
+  'SHOPPING RECIFE LOJA PC145','SHOPPING RECIFE LOJA BV072','SHOPPING RECIFE LOJA BV164','SHOPPING RECIFE QUIOSQUE P50',
+  'RECIFE RIOMAR LOJA 1061','RECIFE RIOMAR FASHION LOJA 1152','RECIFE RIOMAR QUIOSQUE 211','RECIFE RIOMAR QUIOSQUE 101',
+  'SÃO PAULO TAMBORÉ STB0027','CAMPINAS LOJA 1229','VITORIA DA CONQUISTA LOJA 1017','BRASÍLIA LOJA 293',
+  'BH BOULEVARD LOJA 1049','BH DEL REY QUIOSQUE SDRT 1690','BH DEL REY LOJA SDR 3025','BH SAVASSI LOJA 103','BH SHOPPING LOJA 08',
+  'BH SHOPPING FASHION LOJA 26A','BH SHOPPING QUIOSQUE MA01','BH DIAMONDMALL LOJA BG57',
+  'RIO DE JANEIRO FASHION LOJA 115','RIO DE JANEIRO LOJA 106','RIO DE JANEIRO LOJA 248A','RIO DE JANEIRO QUIOSQUE P12','RIO DE JANEIRO QUIOSQUE P39','RIO DE JANEIRO SUL LOJA 401',
+  'SHOPPING DA BAHIA FASHION LOJA 32','SHOPPING DA BAHIA QUIOSQUE 002','SHOPPING DA BAHIA LOJA 36'
+].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
 const COR = {azul:'#1d4e89', azulEsc:'#0f2a4a', verde:'#1e9e5a', vermelho:'#d23c3c', laranja:'#e8890c', cinza:'#9aa5b4',
   serie:['#1d4e89','#d23c3c','#e8890c','#1e9e5a','#6c4fb3','#2a9bb7','#b5466b','#7a8899']};
 let sb = null;
@@ -699,11 +721,13 @@ function atualizarListasApoio(){
   const colabs = uniq(S.movs.map(m=>m.colaborador).concat(S.erros.map(e=>e.responsavel)));
   const colabsReceb = uniq(S.movs.map(m=>m.colaborador));
   const envios = uniq(S.erros.map(e=>e.colaborador_envio));
-  const lojas = uniq((S.cfg.lojas||[]).concat(S.movs.map(m=>m.loja), S.erros.map(e=>e.loja)));
+  // filtros: lojas fixas + lojas antigas já gravadas que não estão na lista (para não sumirem dos filtros)
+  const antigas = uniq(S.movs.map(m=>m.loja).concat(S.erros.map(e=>e.loja))).filter(l=>!LOJAS_FIXAS.includes(l));
+  const lojas = [...LOJAS_FIXAS, ...antigas];
   const opts = arr => arr.map(v=>`<option value="${esc(v)}">`).join('');
   $('#dlColabs').innerHTML = opts(colabs);
   $('#dlEnvios').innerHTML = opts(envios);
-  $('#dlLojas').innerHTML = opts(lojas);
+  $$('.sel-loja').forEach(s=>{ const v=s.value; s.innerHTML=opcoesLoja(v); s.value=v; });
   $('#dlMovs').innerHTML = S.movs.slice().sort((a,b)=>b.inicio.localeCompare(a.inicio)).slice(0,500)
     .map(m=>`<option value="${esc(m.numero)}">${esc(fmtData(m.inicio)+' · '+m.colaborador+(m.loja?' · '+m.loja:''))}</option>`).join('');
   const encher = (sel, arr, rotTodos) => { if(!sel) return; const v=sel.value; sel.innerHTML=`<option value="">${rotTodos}</option>`+arr.map(x=>`<option>${esc(x)}</option>`).join(''); if(arr.includes(v)) sel.value=v; };
@@ -715,6 +739,12 @@ function atualizarListasApoio(){
   encher($('#errLoja'), lojas, 'Todas');
   const tipoSel=$('#errTipo'); if(tipoSel){ const v=tipoSel.value; tipoSel.innerHTML='<option value="">Todos</option>'+S.cfg.categorias.map(c=>`<option>${esc(c)}</option>`).join(''); if(S.cfg.categorias.includes(v)) tipoSel.value=v; }
 }
+// opções do campo Loja/PDV: só a lista fixa; um valor antigo fora da lista aparece marcado para poder ser corrigido
+function opcoesLoja(atual){
+  const fora = atual && !LOJAS_FIXAS.includes(atual) ? `<option value="${esc(atual)}" selected>${esc(atual)} (fora da lista)</option>` : '';
+  return `<option value="">— selecione a loja —</option>` + fora + LOJAS_FIXAS.map(l=>`<option value="${esc(l)}"${l===atual?' selected':''}>${esc(l)}</option>`).join('');
+}
+function definirLoja(sel, valor){ sel.innerHTML = opcoesLoja(valor); sel.value = valor || ''; }
 function atualizarBadge(){
   const and = S.movs.filter(m=>m.status==='andamento'); const atr = and.filter(estaAtrasado).length;
   const b=$('#bdgAnd'); b.style.display = and.length?'':'none'; b.textContent = and.length; b.classList.toggle('vermelho', atr>0);
@@ -912,7 +942,7 @@ function abrirEdicao(id){
     <div class="aviso alerta">Toda alteração fica registrada no histórico do movimento, com usuário, data/hora, valor anterior e motivo.</div>
     <div class="form" style="margin-top:12px">
       <label><span class="req">Número do movimento</span><input id="edNumero" value="${esc(m.numero)}"></label>
-      <label>Loja / PDV<input id="edLoja" list="dlLojas" value="${esc(m.loja||'')}"></label>
+      <label>Loja / PDV<select id="edLoja">${opcoesLoja(m.loja)}</select></label>
       <label class="meia"><span class="req">Colaborador do recebimento</span><input id="edColab" list="dlColabs" value="${esc(m.colaborador)}"></label>
       <label><span class="req">Data inicial</span><input type="date" id="edDataI" value="${ymd(i)}"></label>
       <label><span class="req">Hora inicial</span><input type="time" id="edHoraI" value="${pad(i.getHours())}:${pad(i.getMinutes())}"></label>
@@ -980,7 +1010,7 @@ function mostrarInfoMovErro(){
   const er=errosDe(m);
   box.innerHTML=`<div class="aviso ok">✓ Movimento <b>${esc(m.numero)}</b> encontrado — ${fmtDH(m.inicio)} · ${esc(m.colaborador)}${m.loja?' · '+esc(m.loja):''} · ${statusTxt(m)}.
     ${er.length?`<br>Já possui ${er.length} registro(s) de erro: ${er.map(e=>esc(e.tipos.join(', '))).join(' | ')}`:''}</div>`;
-  if(m.loja && !$('#eLoja').value) $('#eLoja').value=m.loja;
+  if(m.loja && !$('#eLoja').value) definirLoja($('#eLoja'), m.loja);
   if(!$('#eColabEnvio').value && er.length) $('#eColabEnvio').value = er[er.length-1].colaborador_envio;
   return m;
 }
@@ -1500,7 +1530,8 @@ function renderHistorico(){
    8. CONFIGURAÇÕES
    ===================================================================== */
 function renderConfig(){
-  $('#cLimite').value=S.cfg.limiteAtraso; $('#cCategorias').value=S.cfg.categorias.join('\n'); $('#cLojas').value=(S.cfg.lojas||[]).join('\n');
+  $('#cLimite').value=S.cfg.limiteAtraso; $('#cCategorias').value=S.cfg.categorias.join('\n');
+  $('#cLojasFixas').innerHTML = `<b>${LOJAS_FIXAS.length} lojas / PDV fixos</b><div style="columns:2;font-size:12px;margin-top:6px;line-height:1.6">${LOJAS_FIXAS.map(esc).join('<br>')}</div>`;
   $('#cfg-info').innerHTML=`<table class="kv">
     <tr><td>Armazenamento</td><td>${NUVEM?'Banco de dados na nuvem (Supabase)':'<span style="color:#9a5a05">Modo local — os dados ficam apenas neste navegador</span>'}</td></tr>
     <tr><td>Versão</td><td>${APP_VERSAO}</td></tr>
@@ -1514,11 +1545,10 @@ function renderConfig(){
 async function salvarConfig(){
   const lim=parseInt($('#cLimite').value,10); if(!(lim>0)) return toast('Limite de atraso inválido.','erro');
   const cats=[...new Set($('#cCategorias').value.split('\n').map(s=>s.trim()).filter(Boolean))]; if(!cats.length) return toast('Informe ao menos uma categoria de erro.','erro');
-  const lojas=[...new Set($('#cLojas').value.split('\n').map(s=>s.trim()).filter(Boolean))];
   try{
-    const antes={limiteAtraso:S.cfg.limiteAtraso, categorias:S.cfg.categorias, lojas:S.cfg.lojas};
-    await DB.salvarCfg('limiteAtraso',lim); await DB.salvarCfg('categorias',cats); await DB.salvarCfg('lojas',lojas);
-    await registrarAuditoria('config',{id:null,numero:null},'configuracoes',antes,{limiteAtraso:lim,categorias:cats,lojas},null);
+    const antes={limiteAtraso:S.cfg.limiteAtraso, categorias:S.cfg.categorias};
+    await DB.salvarCfg('limiteAtraso',lim); await DB.salvarCfg('categorias',cats);
+    await registrarAuditoria('config',{id:null,numero:null},'configuracoes',antes,{limiteAtraso:lim,categorias:cats},null);
     toast('Configurações salvas.','ok'); await carregarTudo(); montarTiposErro(); renderConfig();
   }catch(e){ toast(e.message,'erro'); }
 }
