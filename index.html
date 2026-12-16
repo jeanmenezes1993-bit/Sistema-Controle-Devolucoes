@@ -76,8 +76,12 @@ input,select,textarea{font-family:inherit;font-size:14px;padding:8px 10px;border
 input:focus,select:focus,textarea:focus{outline:2px solid #9db8dc;border-color:var(--azul2)}
 textarea{resize:vertical;min-height:64px}
 .form{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 14px}
-.form label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#3b4656;font-weight:600}
-.form label small{font-weight:400;color:var(--cinza)}
+.form{align-items:start}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#3b4656;font-weight:600;min-width:0}
+/* a dica (small) sempre fica abaixo do campo, para os campos de uma mesma linha ficarem alinhados */
+.form label small{order:2;font-weight:400;color:var(--cinza);font-size:11.5px;line-height:1.2}
+.form input:not([type=checkbox]),.form select{height:40px;width:100%}
+.form textarea{width:100%}
 .form .full{grid-column:1/-1}
 .form .meia{grid-column:span 2}
 .req::after{content:" *";color:var(--vermelho)}
@@ -269,14 +273,17 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
         <div class="panel">
           <h3>Novo movimento</h3>
           <form class="form" id="formMov" autocomplete="off">
-            <label><span class="req">Número do movimento</span><input id="mNumero" required></label>
-            <label>Loja / PDV <small>de onde veio a devolução</small><select id="mLoja" class="sel-loja"></select></label>
-            <label><span class="req">Data inicial do recebimento</span><input id="mData" type="date" required></label>
-            <label><span class="req">Hora inicial</span><input id="mHoraIni" type="time"><small>Em branco = agora</small></label>
-            <label>Hora final <small>preencha só se já terminou</small><input id="mHoraFim" type="time"></label>
-            <label class="meia"><span class="req">Colaborador responsável pelo recebimento</span><input id="mColab" list="dlColabs" required></label>
-            <label>Quantidade de produtos <small>opcional</small><input id="mQtd" type="number" min="0" step="1"></label>
-            <label class="full">Observações <small>opcional</small><textarea id="mObs"></textarea></label>
+            <!-- linha 1: identificação -->
+            <label><span class="req">Número do movimento</span><input id="mNumero" required placeholder="Ex.: 10101010"></label>
+            <label class="meia">Loja / PDV<select id="mLoja" class="sel-loja"></select><small>de onde veio a devolução</small></label>
+            <label><span class="req">Colaborador do recebimento</span><input id="mColab" list="dlColabs" required placeholder="Nome de quem recebe"></label>
+            <!-- linha 2: tempo e quantidade -->
+            <label><span class="req">Data do recebimento</span><input id="mData" type="date" required></label>
+            <label>Hora inicial<input id="mHoraIni" type="time"><small>em branco = agora</small></label>
+            <label>Hora final<input id="mHoraFim" type="time"><small>preencha só se já terminou</small></label>
+            <label>Quantidade de produtos<input id="mQtd" type="number" min="0" step="1" placeholder="0"><small>opcional</small></label>
+            <!-- linha 3 -->
+            <label class="full">Observações<textarea id="mObs" placeholder="Opcional"></textarea></label>
           </form>
           <div id="mDupAviso"></div>
           <div class="btns">
@@ -308,7 +315,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
             <label><span class="req">Número do movimento</span><input id="eNumero" list="dlMovs" required></label>
             <label><span class="req">Data da identificação</span><input id="eData" type="date" required></label>
             <label class="meia"><span class="req">Colaborador que enviou o movimento ao estoque</span><input id="eColabEnvio" list="dlEnvios" required></label>
-            <label>Loja / PDV<select id="eLoja" class="sel-loja"></select></label>
+            <label class="meia">Loja / PDV<select id="eLoja" class="sel-loja"></select><small>preenchida pelo movimento</small></label>
             <label class="meia"><span class="req">Responsável pela identificação</span><input id="eResp" list="dlColabs" required></label>
             <label class="full"><span class="req">Tipo de erro identificado</span><small>marque uma ou mais categorias</small><div class="check-grid" id="eTipos"></div></label>
             <label class="full">Descrição complementar <small>opcional</small><textarea id="eDesc"></textarea></label>
@@ -439,7 +446,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-16.4';
+const APP_VERSAO = '2026-12-16.5';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
