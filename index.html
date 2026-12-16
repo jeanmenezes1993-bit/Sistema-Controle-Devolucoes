@@ -443,7 +443,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-16.6';
+const APP_VERSAO = '2026-12-16.7';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
@@ -816,11 +816,11 @@ async function salvarNovoMov(finalizar){
   const agora=new Date();
   let inicio = $('#mHoraIni').value ? juntarDataHora(data,$('#mHoraIni').value) : (data===ymd(agora) ? agora : null);
   if(!inicio) return toast('Informe a hora inicial (a data escolhida não é hoje).','erro');
-  if(inicio > new Date(Date.now()+60000)) return toast('A hora inicial está no futuro.','erro');
+  // hora inicial no futuro só é barrada quando o movimento vai ficar em andamento (sem hora final)
+  if(!$('#mHoraFim').value && inicio > new Date(Date.now()+60000)) return toast('A hora inicial está no futuro. Para registrar com horário futuro, informe também a hora final.','erro');
   let fim = null;
   if($('#mHoraFim').value){ fim = juntarDataHora(data,$('#mHoraFim').value); if(fim<=inicio) fim=addDias(fim,1); }
   else if(finalizar){ fim = new Date(); if(fim<=inicio) return toast('Informe a hora final.','erro'); }
-  if(fim && fim > new Date(Date.now()+60000)) return toast('A hora final está no futuro.','erro');
   if(fim && (fim-inicio)/3600000 > 24 && !confirm('O recebimento ficou com mais de 24 horas. Confirma?')) return;
   const qtd=$('#mQtd').value;
   const agoraIso=agoraISO();
@@ -908,7 +908,6 @@ async function confirmarFinalizar(id){
   const fd=$('#fData'), fh=$('#fHora');
   const fim = (fd.value===fd.defaultValue && fh.value===fh.defaultValue) ? new Date() : juntarDataHora(fd.value,fh.value);
   if(!(fim>new Date(m.inicio))) return toast('A hora final precisa ser depois da hora inicial.','erro');
-  if(fim > new Date(Date.now()+60000)) return toast('A hora final está no futuro.','erro');
   const q=$('#fQtd').value;
   const patch={fim:fim.toISOString(), status:'finalizado', finalizado_em:agoraISO(), finalizado_por:S.usuario,
     quantidade: q===''?null:Math.max(0,parseInt(q,10)), observacoes:$('#fObs').value.trim()||null};
