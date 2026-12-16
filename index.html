@@ -443,7 +443,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-16.7';
+const APP_VERSAO = '2026-12-16.8';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
@@ -1292,14 +1292,8 @@ function relMovHTML(m){
         ${er.length?`<table class="tab" style="margin-top:10px"><tr><th>Data</th><th>Tipos</th><th>Enviado por</th><th>Identificado por</th><th>Descrição da ocorrência</th></tr>
           ${er.map(e=>`<tr><td>${fmtData(e.data_identificacao)}</td><td>${esc(e.tipos.join(', '))}</td><td>${esc(e.colaborador_envio)}</td><td>${esc(e.responsavel)}</td><td>${esc(e.descricao||'—')}</td></tr>`).join('')}</table>`:''}
       </div>
-      <div class="rel-sec"><h4>Resultado final</h4><table class="kv">
-        <tr><td>Status do movimento</td><td>${statusTxt(m)}</td></tr>
-        <tr><td>Data e horário da finalização</td><td>${m.fim?fmtDH(m.fim):'—'}${m.finalizado_por?` (registrado por ${esc(m.finalizado_por)})`:''}</td></tr>
-        <tr><td>Tempo total utilizado</td><td>${removido(m)?'—':fmtMin(dur)}</td></tr>
-        <tr><td>Comparação com a média geral</td><td>${media&&m.status==='finalizado'? (dur<=media?`<span class="sobe">${fmtMin(media-dur)} abaixo da média</span>`:`<span class="desce">${fmtMin(dur-media)} acima da média</span>`) : '—'}</td></tr>
-        ${m.quantidade&&m.status==='finalizado'&&dur>0?`<tr><td>Produtos por minuto</td><td>${fmtNum(m.quantidade/dur,2)}</td></tr>`:''}
-        <tr><td>Indicador de qualidade</td><td style="color:${er.length?'#d23c3c':'#1e9e5a'}">${er.length?'Movimento com ocorrências':'Movimento conforme, sem ocorrências'}</td></tr>
-        ${removido(m)?`<tr><td>Motivo da exclusão</td><td>${esc(m.cancelado_motivo||'')}</td></tr>`:''}</table></div>
+      ${removido(m)?`<div class="rel-sec"><h4>Exclusão</h4><table class="kv">
+        <tr><td>Motivo da exclusão</td><td>${esc(m.cancelado_motivo||"")}</td></tr></table></div>`:""}
       <div class="rel-foot">Gerado em ${fmtDH(new Date())} por ${esc(S.usuario)} · Controle de Devoluções ao Estoque</div>
     </div></div>`;
 }
@@ -1392,9 +1386,6 @@ function exportarPdfMov(m){
   y=pdfSecao(doc,'DADOS OPERACIONAIS',[['Horário inicial',fmtHora(m.inicio)],['Horário final',m.fim?fmtDH(m.fim):'—'],['Tempo total de atendimento',removido(m)?'—':fmtMin(dur)],['Quantidade de produtos',m.quantidade??'Não informada'],['Colaborador do recebimento',m.colaborador]],y);
   y=pdfSecao(doc,'CONTROLE DE QUALIDADE',[['Existência de erros',er.length?`Sim — ${ocorr} ocorrência(s)`:'Não'],['Tipos de erros',[...new Set(er.flatMap(e=>e.tipos))].join(', ')||'—'],['Colaborador que enviou ao estoque',[...new Set(er.map(e=>e.colaborador_envio))].join(', ')||'—'],['Observações gerais',m.observacoes||'—']],y);
   if(er.length) y=pdfSecao(doc,'',er.map(e=>[fmtData(e.data_identificacao),e.tipos.join(', '),e.colaborador_envio,e.responsavel,e.descricao||'—']),y,{head:['Data','Tipos','Enviado por','Identificado por','Descrição']});
-  const fin=ativos().filter(x=>x.status==='finalizado'); const media=fin.length? fin.reduce((s,x)=>s+duracaoMin(x),0)/fin.length : null;
-  y=pdfSecao(doc,'RESULTADO FINAL',[['Status do movimento',statusTxt(m)],['Data e horário da finalização',m.fim?fmtDH(m.fim):'—'],['Tempo total utilizado',removido(m)?'—':fmtMin(dur)],
-    ['Média geral por movimento',fmtMin(media)],['Indicador de qualidade',er.length?'Movimento com ocorrências':'Movimento conforme, sem ocorrências']],y);
   pdfRodape(doc); doc.save(`relatorio-movimento-${m.numero}.pdf`);
 }
 function exportarPdfCons(r){
