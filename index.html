@@ -379,7 +379,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
           <label>Colab. recebimento <select id="hColab"><option value="">Todos</option></select></label>
           <label>Colab. que enviou <select id="hEnvio"><option value="">Todos</option></select></label>
           <label>Loja / PDV <select id="hLoja"><option value="">Todas</option></select></label>
-          <label>Status <select id="hStatus"><option value="">Todos</option><option value="andamento">Em andamento</option><option value="finalizado">Finalizado</option><option value="cancelado">Cancelado</option></select></label>
+          <label>Status <select id="hStatus"><option value="">Todos</option><option value="andamento">Em andamento</option><option value="finalizado">Finalizado</option><option value="excluido">Excluídos</option></select></label>
           <label>Erros <select id="hErros"><option value="">Todos</option><option value="com">Com erros</option><option value="sem">Sem erros</option></select></label>
           <button class="btn" id="hLimpar">Limpar</button>
           <button class="btn verde" id="hExcel">Exportar Excel</button>
@@ -439,7 +439,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-16.2';
+const APP_VERSAO = '2026-12-16.3';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
@@ -545,7 +545,9 @@ async function registrarAuditoria(tabela, registro, acao, antes, depois, motivo)
 }
 
 /* ---------- regras de negócio ---------- */
-const ativos = () => S.movs.filter(m=>m.status!=='cancelado');
+// "excluido" (e o antigo "cancelado") = fora de telas, métricas e relatórios; o registro fica guardado com a auditoria
+const removido = m => m.status==='excluido' || m.status==='cancelado';
+const ativos = () => S.movs.filter(m=>!removido(m));
 const duracaoMin = m => { if(!m.inicio) return 0; const f = m.fim ? new Date(m.fim) : new Date(); return (f-new Date(m.inicio))/60000; };
 function estaAtrasado(m){
   if(m.status!=='andamento') return false;
@@ -554,13 +556,13 @@ function estaAtrasado(m){
 }
 const errosDe = m => errosPorMov[m.id] || [];
 const qtdOcorrencias = lista => lista.reduce((s,e)=>s+(e.tipos?.length||0),0);
-const buscarMovPorNumero = n => S.movs.find(m=>normNum(m.numero)===normNum(n));
+const buscarMovPorNumero = n => S.movs.find(m=>!removido(m) && normNum(m.numero)===normNum(n));
 function statusTag(m){
-  if(m.status==='cancelado') return '<span class="tag can">Cancelado</span>';
+  if(removido(m)) return '<span class="tag can">Excluído</span>';
   if(m.status==='finalizado') return '<span class="tag fin">Finalizado</span>';
   return estaAtrasado(m) ? '<span class="tag atr">Atrasado</span>' : '<span class="tag and">Em andamento</span>';
 }
-const statusTxt = m => m.status==='cancelado'?'Cancelado':m.status==='finalizado'?'Finalizado':(estaAtrasado(m)?'Em andamento (atrasado)':'Em andamento');
+const statusTxt = m => removido(m)?'Excluído':m.status==='finalizado'?'Finalizado':(estaAtrasado(m)?'Em andamento (atrasado)':'Em andamento');
 
 function calcular(movs){
   const fin = movs.filter(m=>m.status==='finalizado');
@@ -819,15 +821,16 @@ async function salvarNovoMov(finalizar){
 function renderCadastro(){
   if(!$('#mData').value) $('#mData').value = ymd(new Date());
   if(!$('#mColab').value && S.ultimoColab) $('#mColab').value = S.ultimoColab;
-  const ult = S.movs.slice().sort((a,b)=>b.criado_em.localeCompare(a.criado_em)).slice(0,12);
+  const ult = ativos().sort((a,b)=>b.criado_em.localeCompare(a.criado_em)).slice(0,12);
   $('#cad-ultimos').innerHTML = tabelaMovs(ult);
 }
 function tabelaMovs(lista){
   if(!lista.length) return '<div class="vazio">Nenhum movimento cadastrado.</div>';
-  return `<table class="tab"><tr><th>Movimento</th><th>Loja/PDV</th><th>Data</th><th>Início</th><th>Fim</th><th class="num">Tempo</th><th>Colaborador</th><th class="num">Produtos</th><th>Erros</th><th>Status</th></tr>
+  return `<table class="tab"><tr><th>Movimento</th><th>Loja/PDV</th><th>Data</th><th>Início</th><th>Fim</th><th class="num">Tempo</th><th>Colaborador</th><th class="num">Produtos</th><th>Erros</th><th>Status</th><th></th></tr>
     ${lista.map(m=>{ const er=errosDe(m); return `<tr class="click" onclick="abrirDetalhe('${m.id}')"><td><b>${esc(m.numero)}</b></td><td>${esc(m.loja||'—')}</td><td>${fmtData(m.inicio)}</td><td>${fmtHora(m.inicio)}</td><td>${m.fim?fmtHora(m.fim):'—'}</td>
-      <td class="num">${m.status==='cancelado'?'—':fmtMin(duracaoMin(m))}</td><td>${esc(m.colaborador)}</td><td class="num">${m.quantidade??'—'}</td>
-      <td>${er.length?`<span class="tag err">${qtdOcorrencias(er)} erro(s)</span>`:'<span class="tag ok">Sem erros</span>'}</td><td>${statusTag(m)}</td></tr>`; }).join('')}</table>`;
+      <td class="num">${removido(m)?'—':fmtMin(duracaoMin(m))}</td><td>${esc(m.colaborador)}</td><td class="num">${m.quantidade??'—'}</td>
+      <td>${er.length?`<span class="tag err">${qtdOcorrencias(er)} erro(s)</span>`:'<span class="tag ok">Sem erros</span>'}</td><td>${statusTag(m)}</td>
+      <td>${removido(m)?'':`<button class="btn peq vermelho" title="Excluir movimento" onclick="event.stopPropagation();abrirExclusao('${m.id}')">Excluir</button>`}</td></tr>`; }).join('')}</table>`;
 }
 
 /* =====================================================================
@@ -901,7 +904,7 @@ async function confirmarFinalizar(id){
 
 /* ---------- edição com auditoria ---------- */
 const CAMPOS_ROT = {numero:'Número', loja:'Loja/PDV', inicio:'Início', fim:'Fim', colaborador:'Colaborador', quantidade:'Quantidade', observacoes:'Observações', status:'Status',
-  data_identificacao:'Data da identificação', colaborador_envio:'Colaborador que enviou', tipos:'Tipos de erro', descricao:'Descrição', responsavel:'Responsável', excluido:'Excluído', finalizado_em:'Finalizado em', finalizado_por:'Finalizado por', cancelado_motivo:'Motivo do cancelamento'};
+  data_identificacao:'Data da identificação', colaborador_envio:'Colaborador que enviou', tipos:'Tipos de erro', descricao:'Descrição', responsavel:'Responsável', excluido:'Excluído', finalizado_em:'Finalizado em', finalizado_por:'Finalizado por', cancelado_motivo:'Motivo da exclusão'};
 function abrirEdicao(id){
   const m=S.movs.find(x=>x.id===id); if(!m) return;
   const i=new Date(m.inicio), f=m.fim?new Date(m.fim):null;
@@ -920,7 +923,7 @@ function abrirEdicao(id){
       <label class="full"><span class="req">Motivo da alteração</span><input id="edMotivo" placeholder="Ex.: hora inicial digitada errada"></label>
     </div>
     ${m.status==='andamento'?'<div class="aviso info">Para informar a hora final, use o botão Finalizar.</div>':''}`,
-    [{t:'Cancelar movimento', cls:'vermelho', f:()=>abrirCancelamento(id), esq:true, oculto:m.status==='cancelado'},
+    [{t:'Excluir movimento', cls:'vermelho', f:()=>abrirExclusao(id), esq:true, oculto:removido(m)},
      {t:'Fechar', f:fecharModal}, {t:'Salvar alterações', cls:'prim', f:()=>salvarEdicao(id)}]);
 }
 async function salvarEdicao(id){
@@ -948,15 +951,18 @@ async function salvarEdicao(id){
     fecharModal(); toast('Alterações salvas.','ok'); await aposGravar();
   }catch(e){ toast(e.message,'erro'); }
 }
-function abrirCancelamento(id){
-  const m=S.movs.find(x=>x.id===id);
-  abrirModal(`Cancelar movimento ${esc(m.numero)}`, `<div class="aviso erro">O movimento deixa de contar em todas as métricas e relatórios, mas continua no histórico com o motivo do cancelamento.</div>
-    <div class="form" style="margin-top:12px;grid-template-columns:1fr"><label><span class="req">Motivo do cancelamento</span><input id="cnMotivo" placeholder="Ex.: cadastrado em duplicidade com outro número"></label></div>`,
-    [{t:'Voltar', f:()=>abrirEdicao(id)}, {t:'Confirmar cancelamento', cls:'vermelho', f:async()=>{
-      const motivo=$('#cnMotivo').value.trim(); if(!motivo) return toast('Informe o motivo.','erro');
-      try{ const patch={status:'cancelado', cancelado_motivo:motivo, atualizado_em:agoraISO(), atualizado_por:S.usuario};
-        await DB.atualizar(T.mov,id,patch); await registrarAuditoria('movimento', m, 'cancelamento', {status:m.status}, {status:'cancelado'}, motivo);
-        fecharModal(); toast('Movimento cancelado.','ok'); await aposGravar(); }catch(e){ toast(e.message,'erro'); } }}]);
+function abrirExclusao(id){
+  const m=S.movs.find(x=>x.id===id); if(!m || removido(m)) return;
+  const er=errosDe(m);
+  abrirModal(`Excluir movimento ${esc(m.numero)}`, `<div class="aviso erro">O movimento <b>${esc(m.numero)}</b> (${fmtDH(m.inicio)} · ${esc(m.colaborador)}${m.loja?' · '+esc(m.loja):''}) sai do dashboard, da produtividade, dos erros, dos relatórios e do histórico.${er.length?` Os ${er.length} registro(s) de erro dele também deixam de contar.`:''}
+    <br>Para a auditoria, a exclusão fica registrada com o seu nome, data/hora e motivo. O número fica livre para ser cadastrado de novo.</div>
+    <div class="form" style="margin-top:12px;grid-template-columns:1fr"><label><span class="req">Motivo da exclusão</span><input id="cnMotivo" placeholder="Ex.: número do movimento digitado errado"></label></div>`,
+    [{t:'Voltar', f:fecharModal}, {t:'Excluir movimento', cls:'vermelho', f:async()=>{
+      const motivo=$('#cnMotivo').value.trim(); if(!motivo) return toast('Informe o motivo da exclusão.','erro');
+      try{ const patch={status:'excluido', cancelado_motivo:motivo, atualizado_em:agoraISO(), atualizado_por:S.usuario};
+        await DB.atualizar(T.mov,id,patch); await registrarAuditoria('movimento', m, 'exclusao', {status:m.status}, {status:'excluido'}, motivo);
+        fecharModal(); toast(`Movimento ${m.numero} excluído.`,'ok'); await aposGravar(); }catch(e){ toast(e.message,'erro'); } }}]);
+  setTimeout(()=>$('#cnMotivo')?.focus(),50);
 }
 
 /* =====================================================================
@@ -970,7 +976,7 @@ function mostrarInfoMovErro(){
   if(!n){ box.innerHTML=''; return null; }
   const m=buscarMovPorNumero(n);
   if(!m){ box.innerHTML=`<div class="aviso erro">Movimento <b>${esc(n)}</b> não está cadastrado. Cadastre o movimento antes de registrar o erro, para que ele fique vinculado.</div>`; return null; }
-  if(m.status==='cancelado'){ box.innerHTML=`<div class="aviso erro">O movimento <b>${esc(m.numero)}</b> está cancelado.</div>`; return null; }
+  if(removido(m)){ box.innerHTML=`<div class="aviso erro">O movimento <b>${esc(m.numero)}</b> está cancelado.</div>`; return null; }
   const er=errosDe(m);
   box.innerHTML=`<div class="aviso ok">✓ Movimento <b>${esc(m.numero)}</b> encontrado — ${fmtDH(m.inicio)} · ${esc(m.colaborador)}${m.loja?' · '+esc(m.loja):''} · ${statusTxt(m)}.
     ${er.length?`<br>Já possui ${er.length} registro(s) de erro: ${er.map(e=>esc(e.tipos.join(', '))).join(' | ')}`:''}</div>`;
@@ -1010,7 +1016,7 @@ function excluirErro(id){
 }
 function errosFiltrados(){
   const per=lerPeriodo('err'); const loja=$('#errLoja').value, tipo=$('#errTipo').value;
-  const lista = S.erros.filter(e=>{ if(e.excluido) return false; const mv=S.movs.find(m=>m.id===e.movimento_id); if(!mv || mv.status==='cancelado') return false;
+  const lista = S.erros.filter(e=>{ if(e.excluido) return false; const mv=S.movs.find(m=>m.id===e.movimento_id); if(!mv || removido(mv)) return false;
     const d=parseYmd(e.data_identificacao); return d>=per.ini && d<per.fim && (!loja || (e.loja||'')===loja) && (!tipo || e.tipos.includes(tipo)); });
   return {per, lista, loja, tipo};
 }
@@ -1236,14 +1242,14 @@ function relMovHTML(m){
   const envios=[...new Set(er.map(e=>e.colaborador_envio))];
   const fin=ativos().filter(x=>x.status==='finalizado'); const media=fin.length? fin.reduce((s,x)=>s+duracaoMin(x),0)/fin.length : null;
   const dur=duracaoMin(m);
-  const stCor = m.status==='finalizado' ? (er.length?'#d23c3c':'#1e9e5a') : m.status==='cancelado' ? '#6b7685' : '#e8890c';
+  const stCor = m.status==='finalizado' ? (er.length?'#d23c3c':'#1e9e5a') : removido(m) ? '#6b7685' : '#e8890c';
   const stTxt = m.status==='finalizado' ? (er.length?'FINALIZADO COM OCORRÊNCIAS':'FINALIZADO SEM OCORRÊNCIAS') : statusTxt(m).toUpperCase();
   return `<div class="rel">
     <div class="rel-head"><div><div class="t">Relatório de Recebimento de Devolução</div><div class="s">Movimento nº ${esc(m.numero)} · ${fmtData(m.inicio)}</div></div>
       <div class="rel-status" style="color:${stCor}">${stTxt}</div></div>
     <div class="rel-body">
       <div class="rel-kpis">
-        <div><span>Tempo total</span><b>${m.status==='cancelado'?'—':fmtMin(dur)}</b></div>
+        <div><span>Tempo total</span><b>${removido(m)?'—':fmtMin(dur)}</b></div>
         <div><span>Produtos recebidos</span><b>${m.quantidade??'—'}</b></div>
         <div><span>Ocorrências de erro</span><b style="color:${ocorr?'#d23c3c':'#1e9e5a'}">${ocorr}</b></div>
         <div><span>Média geral por movimento</span><b>${fmtMin(media)}</b></div>
@@ -1256,7 +1262,7 @@ function relMovHTML(m){
         <div class="rel-sec"><h4>Dados operacionais</h4><table class="kv">
           <tr><td>Horário inicial</td><td>${fmtHora(m.inicio)}</td></tr>
           <tr><td>Horário final</td><td>${m.fim?fmtDH(m.fim):'—'}</td></tr>
-          <tr><td>Tempo total de atendimento</td><td>${m.status==='cancelado'?'—':fmtMin(dur)+(m.status==='andamento'?' (em andamento)':'')}</td></tr>
+          <tr><td>Tempo total de atendimento</td><td>${removido(m)?'—':fmtMin(dur)+(m.status==='andamento'?' (em andamento)':'')}</td></tr>
           <tr><td>Quantidade de produtos</td><td>${m.quantidade??'Não informada'}</td></tr>
           <tr><td>Colaborador do recebimento</td><td>${esc(m.colaborador)}</td></tr></table></div>
       </div>
@@ -1271,11 +1277,11 @@ function relMovHTML(m){
       <div class="rel-sec"><h4>Resultado final</h4><table class="kv">
         <tr><td>Status do movimento</td><td>${statusTxt(m)}</td></tr>
         <tr><td>Data e horário da finalização</td><td>${m.fim?fmtDH(m.fim):'—'}${m.finalizado_por?` (registrado por ${esc(m.finalizado_por)})`:''}</td></tr>
-        <tr><td>Tempo total utilizado</td><td>${m.status==='cancelado'?'—':fmtMin(dur)}</td></tr>
+        <tr><td>Tempo total utilizado</td><td>${removido(m)?'—':fmtMin(dur)}</td></tr>
         <tr><td>Comparação com a média geral</td><td>${media&&m.status==='finalizado'? (dur<=media?`<span class="sobe">${fmtMin(media-dur)} abaixo da média</span>`:`<span class="desce">${fmtMin(dur-media)} acima da média</span>`) : '—'}</td></tr>
         ${m.quantidade&&m.status==='finalizado'&&dur>0?`<tr><td>Produtos por minuto</td><td>${fmtNum(m.quantidade/dur,2)}</td></tr>`:''}
         <tr><td>Indicador de qualidade</td><td style="color:${er.length?'#d23c3c':'#1e9e5a'}">${er.length?'Movimento com ocorrências':'Movimento conforme, sem ocorrências'}</td></tr>
-        ${m.status==='cancelado'?`<tr><td>Motivo do cancelamento</td><td>${esc(m.cancelado_motivo||'')}</td></tr>`:''}</table></div>
+        ${removido(m)?`<tr><td>Motivo da exclusão</td><td>${esc(m.cancelado_motivo||'')}</td></tr>`:''}</table></div>
       <div class="rel-foot">Gerado em ${fmtDH(new Date())} por ${esc(S.usuario)} · Controle de Devoluções ao Estoque</div>
     </div></div>`;
 }
@@ -1365,11 +1371,11 @@ function exportarPdfMov(m){
   const doc=pdfBase('Relatório de Recebimento de Devolução', `Movimento nº ${m.numero} · ${fmtData(m.inicio)} · ${statusTxt(m)}`);
   let y=34;
   y=pdfSecao(doc,'IDENTIFICAÇÃO',[['Número do movimento',m.numero],['Data do recebimento',fmtData(m.inicio)],['Loja / PDV',m.loja||'—']],y);
-  y=pdfSecao(doc,'DADOS OPERACIONAIS',[['Horário inicial',fmtHora(m.inicio)],['Horário final',m.fim?fmtDH(m.fim):'—'],['Tempo total de atendimento',m.status==='cancelado'?'—':fmtMin(dur)],['Quantidade de produtos',m.quantidade??'Não informada'],['Colaborador do recebimento',m.colaborador]],y);
+  y=pdfSecao(doc,'DADOS OPERACIONAIS',[['Horário inicial',fmtHora(m.inicio)],['Horário final',m.fim?fmtDH(m.fim):'—'],['Tempo total de atendimento',removido(m)?'—':fmtMin(dur)],['Quantidade de produtos',m.quantidade??'Não informada'],['Colaborador do recebimento',m.colaborador]],y);
   y=pdfSecao(doc,'CONTROLE DE QUALIDADE',[['Existência de erros',er.length?`Sim — ${ocorr} ocorrência(s)`:'Não'],['Tipos de erros',[...new Set(er.flatMap(e=>e.tipos))].join(', ')||'—'],['Colaborador que enviou ao estoque',[...new Set(er.map(e=>e.colaborador_envio))].join(', ')||'—'],['Observações gerais',m.observacoes||'—']],y);
   if(er.length) y=pdfSecao(doc,'',er.map(e=>[fmtData(e.data_identificacao),e.tipos.join(', '),e.colaborador_envio,e.responsavel,e.descricao||'—']),y,{head:['Data','Tipos','Enviado por','Identificado por','Descrição']});
   const fin=ativos().filter(x=>x.status==='finalizado'); const media=fin.length? fin.reduce((s,x)=>s+duracaoMin(x),0)/fin.length : null;
-  y=pdfSecao(doc,'RESULTADO FINAL',[['Status do movimento',statusTxt(m)],['Data e horário da finalização',m.fim?fmtDH(m.fim):'—'],['Tempo total utilizado',m.status==='cancelado'?'—':fmtMin(dur)],
+  y=pdfSecao(doc,'RESULTADO FINAL',[['Status do movimento',statusTxt(m)],['Data e horário da finalização',m.fim?fmtDH(m.fim):'—'],['Tempo total utilizado',removido(m)?'—':fmtMin(dur)],
     ['Média geral por movimento',fmtMin(media)],['Indicador de qualidade',er.length?'Movimento com ocorrências':'Movimento conforme, sem ocorrências']],y);
   pdfRodape(doc); doc.save(`relatorio-movimento-${m.numero}.pdf`);
 }
@@ -1400,7 +1406,7 @@ function exportarPdfCons(r){
 }
 function linhasMovExcel(lista){
   return lista.map(m=>({'Número do movimento':m.numero, 'Loja/PDV':m.loja||'', 'Data':fmtData(m.inicio), 'Hora inicial':fmtHora(m.inicio), 'Hora final':m.fim?fmtHora(m.fim):'', 'Data final':m.fim?fmtData(m.fim):'',
-    'Tempo (min)': m.status==='cancelado'?'':Math.round(duracaoMin(m)), 'Colaborador recebimento':m.colaborador, 'Quantidade produtos':m.quantidade??'', 'Status':statusTxt(m),
+    'Tempo (min)': removido(m)?'':Math.round(duracaoMin(m)), 'Colaborador recebimento':m.colaborador, 'Quantidade produtos':m.quantidade??'', 'Status':statusTxt(m),
     'Qtd. erros':qtdOcorrencias(errosDe(m)), 'Tipos de erro':[...new Set(errosDe(m).flatMap(e=>e.tipos))].join(', '), 'Colaborador que enviou':[...new Set(errosDe(m).map(e=>e.colaborador_envio))].join(', '),
     'Observações':m.observacoes||'', 'Cadastrado por':m.criado_por||'', 'Cadastrado em':fmtDH(m.criado_em), 'Finalizado em':m.finalizado_em?fmtDH(m.finalizado_em):''}));
 }
@@ -1444,7 +1450,7 @@ function abrirDetalhe(id){
   const m=S.movs.find(x=>x.id===id); if(!m) return;
   const aud=S.audit.filter(a=>a.registro_id===id);
   const nomeAcao={inicio_recebimento:'Recebimento iniciado', cadastro_finalizado:'Movimento cadastrado já finalizado', finalizacao:'Recebimento finalizado', edicao:'Dados alterados',
-    cancelamento:'Movimento cancelado', registro_erro:'Erro registrado', exclusao_erro:'Registro de erro excluído'};
+    cancelamento:'Movimento cancelado', exclusao:'Movimento excluído', registro_erro:'Erro registrado', exclusao_erro:'Registro de erro excluído'};
   const fv=(k,v)=>{ if(v==null||v==='') return '—'; if(k==='inicio'||k==='fim'||k.endsWith('_em')) return fmtDH(v); if(Array.isArray(v)) return v.join(', '); return String(v); };
   const audHTML = aud.length ? aud.map(a=>{
     const mud = a.acao==='edicao' && a.depois ? `<ul>${Object.keys(a.depois).map(k=>`<li>${CAMPOS_ROT[k]||k}: <s>${esc(fv(k,a.antes?.[k]))}</s> → <b>${esc(fv(k,a.depois[k]))}</b></li>`).join('')}</ul>`
@@ -1456,9 +1462,10 @@ function abrirDetalhe(id){
     (exclu.length?`<div class="aviso alerta" style="margin-top:12px">${exclu.length} registro(s) de erro excluído(s): ${exclu.map(e=>`${esc(e.tipos.join(', '))} (motivo: ${esc(e.excluido_motivo)})`).join('; ')}</div>`:'') +
     `<h3 style="color:var(--azul);font-size:15px;margin:18px 0 10px">Histórico de alterações e operações</h3>${audHTML}
      <div class="neutro" style="font-size:12px">Cadastrado em ${fmtDH(m.criado_em)} por ${esc(m.criado_por||'—')}${m.atualizado_em?` · última alteração em ${fmtDH(m.atualizado_em)} por ${esc(m.atualizado_por)}`:''}</div>`,
-    [{t:'Editar', f:()=>abrirEdicao(id), esq:true, oculto:m.status==='cancelado'},
+    [{t:'Editar', f:()=>abrirEdicao(id), esq:true, oculto:removido(m)},
      {t:'Finalizar', cls:'prim', f:()=>abrirFinalizar(id), oculto:m.status!=='andamento'},
-     {t:'Registrar erro', f:()=>irErroDoMov(id), oculto:m.status==='cancelado'},
+     {t:'Registrar erro', f:()=>irErroDoMov(id), oculto:removido(m)},
+     {t:'Excluir', cls:'vermelho', f:()=>abrirExclusao(id), oculto:removido(m)},
      {t:'Imprimir', f:()=>imprimir($('#modalBody'))},
      {t:'Exportar PDF', cls:'prim', f:()=>{ registrarRelatorio({tipo:'individual',referencia:m.numero,titulo:`Movimento ${m.numero}`}); exportarPdfMov(m); }},
      {t:'Fechar', f:fecharModal}], true);
@@ -1476,7 +1483,7 @@ function histFiltrados(){
     if(de && d<de) return false; if(ate && d>=addDias(ate,1)) return false;
     if(colab && m.colaborador!==colab) return false;
     if(loja && (m.loja||'')!==loja) return false;
-    if(st && m.status!==st) return false;
+    if(st==='excluido'){ if(!removido(m)) return false; } else { if(removido(m)) return false; if(st && m.status!==st) return false; }
     const e=errosDe(m);
     if(er==='com' && !e.length) return false; if(er==='sem' && e.length) return false;
     if(envio && !e.some(x=>x.colaborador_envio===envio)) return false;

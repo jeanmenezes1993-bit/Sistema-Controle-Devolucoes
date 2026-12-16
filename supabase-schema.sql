@@ -1,9 +1,9 @@
--- =====================================================================
--- Controle de Devoluções ao Estoque — estrutura do banco (Supabase)
--- Já aplicado em 2026-12-16 no projeto "Sistema Análise G5 - Processamento - Pautas"
--- (ref dsxotthnlhlsblorlvxe) como a migração "devolucoes_schema_inicial".
--- Tudo fica na pasta (schema) "devolucoes"; nada no schema public é tocado.
--- Depois de rodar, liberar o schema em Settings → API → Exposed schemas
+﻿-- =====================================================================
+-- Controle de DevoluÃ§Ãµes ao Estoque â€” estrutura do banco (Supabase)
+-- JÃ¡ aplicado em 2026-12-16 no projeto "Sistema AnÃ¡lise G5 - Processamento - Pautas"
+-- (ref dsxotthnlhlsblorlvxe) como a migraÃ§Ã£o "devolucoes_schema_inicial".
+-- Tudo fica na pasta (schema) "devolucoes"; nada no schema public Ã© tocado.
+-- Depois de rodar, liberar o schema em Settings â†’ API â†’ Exposed schemas
 -- (ACRESCENTAR "devolucoes", mantendo "public" na lista).
 -- =====================================================================
 
@@ -18,7 +18,7 @@ create table if not exists devolucoes.movimentos (
   colaborador text not null,
   quantidade integer,
   observacoes text,
-  status text not null default 'andamento' check (status in ('andamento','finalizado','cancelado')),
+  status text not null default 'andamento' check (status in ('andamento','finalizado','cancelado','excluido')),
   criado_em timestamptz not null default now(),
   criado_por text,
   atualizado_em timestamptz,
@@ -27,7 +27,7 @@ create table if not exists devolucoes.movimentos (
   finalizado_por text,
   cancelado_motivo text
 );
--- impede número de movimento duplicado (ignora maiúsculas e espaços nas pontas)
+-- impede nÃºmero de movimento duplicado (ignora maiÃºsculas e espaÃ§os nas pontas)
 create unique index if not exists movimentos_numero_uk on devolucoes.movimentos (upper(trim(numero)));
 
 create table if not exists devolucoes.erros (
@@ -79,7 +79,7 @@ create table if not exists devolucoes.config (
   atualizado_em timestamptz not null default now()
 );
 
--- acesso: só usuários logados; sem DELETE em nada; auditoria só leitura e inclusão
+-- acesso: sÃ³ usuÃ¡rios logados; sem DELETE em nada; auditoria sÃ³ leitura e inclusÃ£o
 grant usage on schema devolucoes to authenticated;
 grant select, insert, update on devolucoes.movimentos, devolucoes.erros, devolucoes.relatorios, devolucoes.config to authenticated;
 grant select, insert on devolucoes.auditoria to authenticated;
