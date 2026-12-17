@@ -55,14 +55,12 @@ main{margin-left:240px;padding:0 0 40px}
 /* ---------- componentes ---------- */
 .panel{background:var(--branco);border-radius:var(--raio);box-shadow:var(--sombra);padding:16px 18px;margin-bottom:16px;min-width:0}
 .panel h3{margin:0 0 12px;font-size:15px;color:var(--azul);display:flex;align-items:center;gap:8px}
-/* cartão "Manual": botão pequeno no canto do quadro; abre por cima, sem empurrar o formulário */
-.panel-topo{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.panel-topo h3{margin:0}
-.manual{margin-left:auto;position:relative}
-.manual summary{list-style:none;cursor:pointer;font-size:12px;font-weight:600;color:var(--azul2);background:#eef3fa;border:1px solid #d6e2f1;border-radius:14px;padding:3px 12px;user-select:none}
+/* cartão "Manual": botão (mesmo visual do "Limpar") ao lado do título na barra de cima; abre por cima, sem empurrar nada */
+.manual{position:relative;flex:none}
+.manual[hidden]{display:none}
+.manual summary{list-style:none;user-select:none}
 .manual summary::-webkit-details-marker{display:none}
-.manual[open] summary{background:var(--azul2);color:#fff;border-color:var(--azul2)}
-.manual-corpo{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:min(380px,calc(100vw - 40px));background:#fff;border:1px solid #d6e2f1;border-radius:10px;box-shadow:0 8px 24px rgba(15,42,74,.18);padding:12px 14px;font-size:13px;color:#3b4656;line-height:1.45}
+.manual-corpo{position:absolute;left:0;top:calc(100% + 8px);z-index:30;width:min(380px,calc(100vw - 40px));background:#fff;border:1px solid #d6e2f1;border-radius:10px;box-shadow:0 8px 24px rgba(15,42,74,.18);padding:12px 14px;font-size:13px;color:#3b4656;line-height:1.45}
 .manual-corpo ol{margin:8px 0 0;padding-left:18px}
 .manual-corpo li{margin-bottom:5px}
 .panel h3 .acoes{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
@@ -207,7 +205,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
   .conteudo{padding:14px} .topbar{padding:10px 14px}
   .user-chip .nome-lbl{display:none}
 }
-@media (max-width:560px){.topbar h2{font-size:14px;line-height:1.2}.topbar .modo{display:none}.form{grid-template-columns:1fr}.form .meia{grid-column:auto}.card .val{font-size:20px}.filtros label{flex:1 1 140px}}
+@media (max-width:560px){.manual summary.btn{padding:6px 10px;font-size:13px}.manual-corpo{position:fixed;left:12px;right:12px;top:58px;width:auto;max-height:calc(100vh - 80px);overflow:auto}.topbar h2{font-size:14px;line-height:1.2}.topbar .modo{display:none}.form{grid-template-columns:1fr}.form .meia{grid-column:auto}.card .val{font-size:20px}.filtros label{flex:1 1 140px}}
 /* impressão */
 @media print{
   body.imprimindo *{visibility:hidden}
@@ -255,6 +253,25 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
     <div class="topbar">
       <button id="menuBtn" aria-label="Menu">☰</button>
       <h2 id="tituloPg">Dashboard</h2>
+      <details class="manual" data-pg="cadastro" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
+              <b>Manual — Cadastro de Movimentos</b>
+              <ol>
+                <li><b>Começou a conferir?</b> Preencha número, loja e colaborador e clique em <b>INICIAR RECEBIMENTO</b>. O tempo começa a contar e o movimento vai para "Recebimento em Andamento".</li>
+                <li><b>Terminou?</b> Vá em <b>Recebimento em Andamento</b> e clique em <b>Finalizar</b>.</li>
+                <li><b>Já estava concluído?</b> Informe a hora inicial e a <b>hora final</b> e clique em <b>FINALIZAR RECEBIMENTO</b>.</li>
+                <li>Hora inicial em branco usa o horário de agora.</li>
+                <li>O mesmo número de movimento não pode ser cadastrado duas vezes: o sistema bloqueia.</li>
+                <li>Errou algo? Abra o movimento em <b>Histórico</b> e use <b>Editar</b> (o motivo fica registrado).</li>
+              </ol></div></details>
+      <details class="manual" data-pg="erros" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
+              <b>Manual — Controle de Erros</b>
+              <ol>
+                <li>Digite o <b>número do movimento</b>. A loja é preenchida sozinha a partir do movimento.</li>
+                <li>Informe <b>quem enviou</b> o movimento ao estoque e <b>quem identificou</b> o erro.</li>
+                <li>Marque <b>uma ou mais categorias</b> de erro encontradas.</li>
+                <li>Se precisar, descreva o que aconteceu (ex.: códigos dos produtos) e clique em <b>Registrar erro</b>.</li>
+                <li>Um movimento pode ter vários registros de erro. Abaixo, use os filtros para ver gráficos e ranking de lojas.</li>
+              </ol></div></details>
       <div class="esp"></div>
       <div class="user-chip"><span class="nome-lbl">Usuário:</span> <b id="userNome">—</b> <button class="btn peq" id="trocarUser">Trocar</button></div>
     </div>
@@ -277,17 +294,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
       <!-- 2 CADASTRO -->
       <section class="page" id="pg-cadastro">
         <div class="panel">
-          <div class="panel-topo"><h3>Novo movimento</h3>
-            <details class="manual"><summary>Manual</summary><div class="manual-corpo">
-              <b>Manual — Cadastro de Movimentos</b>
-              <ol>
-                <li><b>Começou a conferir?</b> Preencha número, loja e colaborador e clique em <b>INICIAR RECEBIMENTO</b>. O tempo começa a contar e o movimento vai para "Recebimento em Andamento".</li>
-                <li><b>Terminou?</b> Vá em <b>Recebimento em Andamento</b> e clique em <b>Finalizar</b>.</li>
-                <li><b>Já estava concluído?</b> Informe a hora inicial e a <b>hora final</b> e clique em <b>FINALIZAR RECEBIMENTO</b>.</li>
-                <li>Hora inicial em branco usa o horário de agora.</li>
-                <li>O mesmo número de movimento não pode ser cadastrado duas vezes: o sistema bloqueia.</li>
-                <li>Errou algo? Abra o movimento em <b>Histórico</b> e use <b>Editar</b> (o motivo fica registrado).</li>
-              </ol></div></details></div>
+          <h3>Novo movimento</h3>
           <form class="form" id="formMov" autocomplete="off">
             <!-- linha 1: identificação -->
             <label><span class="req">Número do movimento</span><input id="mNumero" required placeholder="Ex.: 10101010"></label>
@@ -325,16 +332,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
       <!-- 4 ERROS -->
       <section class="page" id="pg-erros">
         <div class="panel">
-          <div class="panel-topo"><h3>Registrar erro</h3>
-            <details class="manual"><summary>Manual</summary><div class="manual-corpo">
-              <b>Manual — Controle de Erros</b>
-              <ol>
-                <li>Digite o <b>número do movimento</b>. A loja é preenchida sozinha a partir do movimento.</li>
-                <li>Informe <b>quem enviou</b> o movimento ao estoque e <b>quem identificou</b> o erro.</li>
-                <li>Marque <b>uma ou mais categorias</b> de erro encontradas.</li>
-                <li>Se precisar, descreva o que aconteceu (ex.: códigos dos produtos) e clique em <b>Registrar erro</b>.</li>
-                <li>Um movimento pode ter vários registros de erro. Abaixo, use os filtros para ver gráficos e ranking de lojas.</li>
-              </ol></div></details></div>
+          <h3>Registrar erro</h3>
           <form class="form" id="formErro" autocomplete="off">
             <label><span class="req">Número do movimento</span><input id="eNumero" list="dlMovs" required></label>
             <label><span class="req">Data da identificação</span><input id="eData" type="date" required></label>
@@ -470,7 +468,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.7';
+const APP_VERSAO = '2026-12-17.8';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
@@ -735,6 +733,7 @@ function ir(pg){
   $$('.page').forEach(s=>s.classList.toggle('ativa', s.id==='pg-'+pg));
   $$('#nav a').forEach(a=>a.classList.toggle('ativo', a.dataset.pg===pg));
   $('#tituloPg').textContent = TITULOS[pg];
+  $$('details.manual').forEach(d=>{ d.open=false; d.hidden = d.dataset.pg!==pg; });
   $('#aside').classList.remove('aberto');
   location.hash = pg;
   renderizar();
