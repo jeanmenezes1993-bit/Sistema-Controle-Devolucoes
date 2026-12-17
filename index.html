@@ -279,6 +279,67 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
                 <li>Se precisar, descreva o que aconteceu (ex.: códigos dos produtos) e clique em <b>Registrar erro</b>.</li>
                 <li>Um movimento pode ter vários registros de erro. Abaixo, use os filtros para ver gráficos e ranking de lojas.</li>
               </ol></div></details>
+      <details class="manual" data-pg="dashboard" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
+        <b>Manual — Dashboard</b>
+        <ol>
+          <li>Mostra os indicadores do recebimento de devoluções, calculados a partir dos movimentos cadastrados.</li>
+          <li><b>Período:</b> escolha Dia, Semana, Mês, Ano, Período personalizado (De / Até) ou Todo o histórico. A <b>Data de referência</b> define qual dia, semana, mês ou ano é mostrado.</li>
+          <li><b>Colaborador:</b> mostra só os movimentos de quem recebeu. "Todos" mostra a equipe toda.</li>
+          <li><b>Cartões:</b> totais do período, como movimentos recebidos, finalizados, em andamento, tempo médio, produtividade por hora, erros e o colaborador com mais movimentos.</li>
+          <li><b>Movimentos recebidos por dia:</b> barras com a quantidade de movimentos em cada dia do período.</li>
+          <li><b>Movimentos com e sem erros:</b> pizza com a proporção de movimentos com e sem erro registrado.</li>
+          <li><b>Colaboradores:</b> finalizados, em andamento, tempo médio e movimentos por hora de cada um.</li>
+          <li><b>Pendências:</b> movimentos ainda em andamento, com botão para finalizar.</li>
+        </ol></div></details>
+      <details class="manual" data-pg="andamento" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
+        <b>Manual — Recebimento em Andamento</b>
+        <ol>
+          <li>Lista os movimentos iniciados e ainda não finalizados.</li>
+          <li>Ficam em <b>vermelho</b> os que passaram do limite de tempo definido em <b>Configurações</b> ou que foram iniciados em outro dia.</li>
+          <li><b>Cartões:</b> quantos estão em andamento, quantos estão atrasados e o tempo do mais antigo.</li>
+          <li>Terminou a conferência? Clique em <b>Finalizar</b> no cartão do movimento e confira a hora final.</li>
+          <li>Precisa corrigir algo? Use <b>Editar</b> no cartão do movimento.</li>
+        </ol></div></details>
+      <details class="manual" data-pg="produtividade" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
+        <b>Manual — Produtividade</b>
+        <ol>
+          <li>Mostra o desempenho do recebimento. Considera só movimentos <b>finalizados</b> e o tempo efetivamente registrado.</li>
+          <li><b>Período</b>, <b>Data de referência</b> e <b>Colaborador:</b> funcionam como no Dashboard.</li>
+          <li><b>Cartões:</b> movimentos no dia, na semana e no mês, média por hora, tempo médio, médias diária e semanal, melhor dia e dia de menor produtividade.</li>
+          <li><b>Análise de desempenho:</b> resumo automático em texto do período escolhido.</li>
+          <li><b>Finalizados por dia:</b> barras por dia. <b>Sem erros x com erros:</b> pizza com a proporção.</li>
+          <li><b>Evolução semanal e mensal:</b> as últimas 12 semanas e os últimos 12 meses.</li>
+          <li><b>Comparativos:</b> semana atual contra a anterior e mês atual contra o anterior.</li>
+          <li><b>Heatmap:</b> em que dia da semana e horário os recebimentos começam. Quanto mais forte a cor, mais movimentos.</li>
+        </ol></div></details>
+      <details class="manual" data-pg="relatorios" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
+        <b>Manual — Relatórios para Diretoria</b>
+        <ol>
+          <li>Escolha o <b>tipo</b>: consolidado semanal, consolidado mensal ou individual por movimento.</li>
+          <li>Informe a semana (qualquer dia dela), o mês ou o número do movimento. Se quiser, filtre por colaborador.</li>
+          <li>Clique em <b>Gerar relatório</b> para ver a pré-visualização.</li>
+          <li>Na pré-visualização, use <b>Exportar PDF</b>, <b>Exportar Excel</b> ou <b>Imprimir</b>.</li>
+          <li>Em <b>Relatórios gerados anteriormente</b>, você reabre qualquer relatório já feito.</li>
+        </ol></div></details>
+      <details class="manual" data-pg="historico" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
+        <b>Manual — Histórico de Movimentos</b>
+        <ol>
+          <li>Mostra todos os movimentos cadastrados.</li>
+          <li>Use os filtros (número, datas, colaboradores, loja, status e erros) para encontrar o que procura. <b>Limpar</b> volta a mostrar tudo.</li>
+          <li>Clique em um movimento para ver todas as informações, os erros e o histórico de alterações.</li>
+          <li>Pelo movimento aberto você pode <b>Editar</b> (o motivo fica registrado) ou <b>Excluir</b> (com motivo; o registro continua guardado e aparece no status "Excluídos").</li>
+          <li><b>Exportar Excel</b> baixa a lista com os filtros aplicados.</li>
+        </ol></div></details>
+      <details class="manual" data-pg="config" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
+        <b>Manual — Configurações</b>
+        <ol>
+          <li>Aqui ficam os parâmetros usados nos cálculos e as listas de apoio dos formulários.</li>
+          <li><b>Limite de tempo:</b> quantos minutos um recebimento pode durar antes de ficar marcado como atrasado.</li>
+          <li><b>Categorias de erro:</b> escreva uma categoria por linha. Elas aparecem para marcar no Controle de Erros.</li>
+          <li>Clique em <b>Salvar configurações</b>. A alteração fica registrada nas últimas operações.</li>
+          <li>A lista de <b>lojas / PDV</b> é fixa. Para incluir ou corrigir uma loja, peça a alteração do sistema.</li>
+          <li><b>Baixar cópia dos dados</b> gera um arquivo de segurança. <b>Sair</b> encerra o acesso neste aparelho.</li>
+        </ol></div></details>
       <div class="esp"></div>
       <div class="user-chip"><span class="nome-lbl">Usuário:</span> <b id="userNome">—</b> <button class="btn peq" id="trocarUser">Trocar</button></div>
     </div>
@@ -287,7 +348,6 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
 
       <!-- 1 DASHBOARD -->
       <section class="page" id="pg-dashboard">
-        <div class="page-head"><h1>Dashboard</h1><p>Indicadores do recebimento de devoluções, calculados a partir dos movimentos cadastrados.</p></div>
         <div class="filtros" id="f-dash"></div>
         <div class="cards" id="dash-cards"></div>
         <div class="grid2">
@@ -331,7 +391,6 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
 
       <!-- 3 ANDAMENTO -->
       <section class="page" id="pg-andamento">
-        <div class="page-head"><h1>Recebimento em Andamento</h1><p>Movimentos iniciados e ainda não finalizados. Ficam em vermelho os que passaram do limite de tempo definido em Configurações ou que foram iniciados em outro dia.</p></div>
         <div class="cards" id="and-cards"></div>
         <div class="and-grid" id="and-lista"></div>
       </section>
@@ -368,7 +427,6 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
 
       <!-- 5 PRODUTIVIDADE -->
       <section class="page" id="pg-produtividade">
-        <div class="page-head"><h1>Produtividade</h1><p>Desempenho do recebimento. Considera apenas movimentos finalizados e o tempo efetivamente registrado.</p></div>
         <div class="filtros" id="f-prod"></div>
         <div class="cards" id="prod-cards"></div>
         <div class="panel"><h3>Análise de desempenho</h3><div id="prod-resumo" class="resumo-txt"></div></div>
@@ -389,7 +447,6 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
 
       <!-- 6 RELATÓRIOS -->
       <section class="page" id="pg-relatorios">
-        <div class="page-head"><h1>Relatórios para Diretoria</h1><p>Relatório individual por movimento ou consolidado semanal e mensal, com exportação em PDF, Excel e impressão.</p></div>
         <div class="filtros">
           <label>Tipo de relatório <select id="rTipo"><option value="semanal">Consolidado semanal</option><option value="mensal">Consolidado mensal</option><option value="individual">Individual por movimento</option></select></label>
           <label id="rlSemana">Semana que contém o dia <input type="date" id="rSemana"></label>
@@ -407,7 +464,6 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
 
       <!-- 7 HISTÓRICO -->
       <section class="page" id="pg-historico">
-        <div class="page-head"><h1>Histórico de Movimentos</h1><p>Todos os movimentos cadastrados. Clique em um movimento para ver todas as informações, os erros e o histórico de alterações.</p></div>
         <div class="filtros">
           <label>Número <input id="hNumero" placeholder="Buscar..."></label>
           <label>De <input type="date" id="hDe"></label>
@@ -425,13 +481,12 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
 
       <!-- 8 CONFIGURAÇÕES -->
       <section class="page" id="pg-config">
-        <div class="page-head"><h1>Configurações</h1><p>Parâmetros usados pelos cálculos e listas de apoio dos formulários.</p></div>
         <div class="grid2">
           <div class="panel">
             <h3>Parâmetros</h3>
             <div class="form" style="grid-template-columns:1fr">
               <label>Limite de tempo para considerar um recebimento atrasado (minutos)<input type="number" id="cLimite" min="1" step="1"></label>
-              <label>Categorias de erro <small>uma por linha</small><textarea id="cCategorias" rows="6"></textarea></label>
+              <label>Categorias de erro<textarea id="cCategorias" rows="6"></textarea></label>
               <div class="aviso info" id="cLojasFixas"></div>
             </div>
             <div class="btns"><button class="btn prim" id="btnSalvarCfg">Salvar configurações</button></div>
@@ -475,7 +530,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.12';
+const APP_VERSAO = '2026-12-17.13';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
