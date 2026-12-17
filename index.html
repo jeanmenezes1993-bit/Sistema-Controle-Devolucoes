@@ -106,6 +106,9 @@ textarea{resize:vertical;min-height:64px}
 .btn.vermelho{background:var(--vermelho);color:#fff}
 .btn.laranja{background:var(--laranja);color:#fff}
 .btn.grande{padding:13px 22px;font-size:15px;letter-spacing:.3px}
+/* Cadastro: INICIAR e FINALIZAR mais compactos, perto do tamanho do "Limpar" */
+#btnIniciar,#btnFinalizarNovo{padding:9px 16px;font-size:14px;letter-spacing:.2px}
+@media (max-width:560px){#btnIniciar,#btnFinalizarNovo{min-height:42px}}
 .btn.peq{padding:5px 10px;font-size:12px}
 .aviso{padding:10px 12px;border-radius:8px;font-size:13px;margin-top:6px}
 .aviso.ok{background:var(--verde-bg);color:#136b3c}
@@ -470,7 +473,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.10';
+const APP_VERSAO = '2026-12-17.11';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
