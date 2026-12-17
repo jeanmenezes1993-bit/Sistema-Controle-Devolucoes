@@ -304,7 +304,6 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
 
       <!-- 4 ERROS -->
       <section class="page" id="pg-erros">
-        <div class="page-head"><h1>Controle de Erros</h1><p>Registre os erros encontrados nas devoluções. Cada registro fica ligado ao movimento correspondente.</p></div>
         <div class="panel">
           <h3>Registrar erro</h3>
           <form class="form" id="formErro" autocomplete="off">
@@ -442,7 +441,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.4';
+const APP_VERSAO = '2026-12-17.5';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
