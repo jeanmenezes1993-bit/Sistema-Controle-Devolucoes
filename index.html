@@ -65,6 +65,7 @@ main{margin-left:240px;padding:0 0 40px}
 .card{background:var(--branco);border-radius:var(--raio);box-shadow:var(--sombra);padding:14px 16px;border-left:4px solid var(--azul2);min-width:0}
 .card .rot{font-size:12px;color:var(--cinza);text-transform:uppercase;letter-spacing:.4px}
 .card .val{font-size:24px;font-weight:700;color:var(--azul);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.nome .val{text-overflow:clip}
 .card .sub{font-size:12px;color:var(--cinza);margin-top:2px}
 .card.verde{border-left-color:var(--verde)} .card.verde .val{color:var(--verde)}
 .card.vermelho{border-left-color:var(--vermelho)} .card.vermelho .val{color:var(--vermelho)}
@@ -443,7 +444,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.1';
+const APP_VERSAO = '2026-12-17.2';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
@@ -775,8 +776,9 @@ function renderDashboard(){
     card('Média diária', fmtNum(c.mediaDiaria,1), `movimentos/dia · ${c.diasTrabalhados} dia(s) com recebimento`),
     card('Erros identificados', c.ocorrencias, 'ocorrências nos movimentos do período', c.ocorrencias?'vermelho':''),
     card('Movimentos com erros', fmtPct(c.pctErro), `${c.comErro} de ${c.total} movimento(s)`, c.comErro?'vermelho':'verde'),
-    card('Colaborador do recebimento', topColab? esc(topColab[0]) : '—', topColab? `${topColab[1]} movimento(s) no período` : 'sem movimentos'),
+    card('Colaborador do recebimento', topColab? esc(nomeCurto(topColab[0])) : '—', topColab? `${topColab[1]} movimento(s) no período` : 'sem movimentos', 'nome'),
   ].join('');
+  ajustarFonteNomes();
   barrasPorDia('dash-ch-dias', per, movs, false);
   pizzaErros('dash-ch-pizza', c);
   // colaboradores
@@ -791,6 +793,20 @@ function renderDashboard(){
   $('#dash-alertas').innerHTML = pend.length ? `<div class="tabela-wrap"><table class="tab"><tr><th>Movimento</th><th>Colaborador</th><th>Início</th><th class="num">Tempo decorrido</th><th>Situação</th><th></th></tr>
     ${pend.map(m=>`<tr><td><b>${esc(m.numero)}</b></td><td>${esc(m.colaborador)}</td><td>${fmtDH(m.inicio)}</td><td class="num">${fmtMin(duracaoMin(m))}</td><td>${statusTag(m)}</td><td><button class="btn peq prim" onclick="abrirFinalizar('${m.id}')">Finalizar</button></td></tr>`).join('')}</table></div>`
     : '<div class="aviso ok">Nenhum movimento pendente de finalização.</div>';
+}
+// só para exibir no cartão: primeiro e segundo nome, com iniciais maiúsculas (o nome gravado não muda)
+function nomeCurto(nome){
+  const lig=['da','das','de','do','dos','e'];
+  const p=String(nome||'').trim().split(/\s+/).filter(Boolean);
+  const partes=[p[0], ...p.slice(1).filter(w=>!lig.includes(w.toLowerCase())).slice(0,1)].filter(Boolean);
+  return partes.map(w=>w.charAt(0).toLocaleUpperCase('pt-BR')+w.slice(1).toLocaleLowerCase('pt-BR')).join(' ');
+}
+// diminui a fonte do nome até caber no cartão, em vez de cortar
+function ajustarFonteNomes(){
+  requestAnimationFrame(()=>$$('.card.nome .val').forEach(el=>{
+    el.style.fontSize=''; let t=parseFloat(getComputedStyle(el).fontSize);
+    while(el.scrollWidth>el.clientWidth && t>12){ t-=1; el.style.fontSize=t+'px'; }
+  }));
 }
 function card(rot, val, sub='', cls=''){ return `<div class="card ${cls}"><div class="rot">${rot}</div><div class="val" title="${esc(String(val).replace(/<[^>]+>/g,''))}">${val}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`; }
 
