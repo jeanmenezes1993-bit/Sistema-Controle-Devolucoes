@@ -61,7 +61,6 @@ main{margin-left:240px;padding:0 0 40px}
 .manual{margin-left:auto;position:relative}
 .manual summary{list-style:none;cursor:pointer;font-size:12px;font-weight:600;color:var(--azul2);background:#eef3fa;border:1px solid #d6e2f1;border-radius:14px;padding:3px 12px;user-select:none}
 .manual summary::-webkit-details-marker{display:none}
-.manual summary::before{content:"? ";font-weight:700}
 .manual[open] summary{background:var(--azul2);color:#fff;border-color:var(--azul2)}
 .manual-corpo{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:min(380px,calc(100vw - 40px));background:#fff;border:1px solid #d6e2f1;border-radius:10px;box-shadow:0 8px 24px rgba(15,42,74,.18);padding:12px 14px;font-size:13px;color:#3b4656;line-height:1.45}
 .manual-corpo ol{margin:8px 0 0;padding-left:18px}
@@ -471,7 +470,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.6';
+const APP_VERSAO = '2026-12-17.7';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
