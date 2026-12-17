@@ -250,7 +250,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
       <a data-pg="andamento">Recebimento em Andamento<span class="badge" id="bdgAnd" style="display:none"></span></a>
       <a data-pg="erros">Controle de Erros</a>
       <a data-pg="produtividade">Produtividade</a>
-      <a data-pg="relatorios">Relatórios para Diretoria</a>
+      <a data-pg="relatorios">Relatórios</a>
       <a data-pg="historico">Histórico de Movimentos</a>
     </nav>
   </aside>
@@ -315,7 +315,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
           <li><b>Heatmap:</b> em que dia da semana e horário os recebimentos começam. Quanto mais forte a cor, mais movimentos.</li>
         </ol></div></details>
       <details class="manual" data-pg="relatorios" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
-        <b>Manual — Relatórios para Diretoria</b>
+        <b>Manual — Relatórios</b>
         <ol>
           <li>Escolha o <b>tipo</b>: consolidado semanal, consolidado mensal ou individual por movimento.</li>
           <li>Informe a semana (qualquer dia dela), o mês ou o número do movimento. Se quiser, filtre por colaborador.</li>
@@ -532,7 +532,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.16';
+const APP_VERSAO = '2026-12-17.17';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
@@ -791,7 +791,7 @@ function barrasPorDia(id, per, movs, soFinalizados){
    NAVEGAÇÃO
    ===================================================================== */
 const TITULOS = {dashboard:'Dashboard', cadastro:'Cadastro de Movimentos', andamento:'Recebimento em Andamento', erros:'Controle de Erros',
-  produtividade:'Produtividade', relatorios:'Relatórios para Diretoria', historico:'Histórico de Movimentos', config:'Configurações'};
+  produtividade:'Produtividade', relatorios:'Relatórios', historico:'Histórico de Movimentos', config:'Configurações'};
 function ir(pg){
   paginaAtual = pg;
   $$('.page').forEach(s=>s.classList.toggle('ativa', s.id==='pg-'+pg));
