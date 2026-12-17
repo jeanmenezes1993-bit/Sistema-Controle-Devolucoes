@@ -33,7 +33,6 @@ nav{flex:1;padding:10px 8px;overflow:auto}
 nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#c9d6e8;text-decoration:none;font-size:14px;margin-bottom:2px;cursor:pointer}
 nav a:hover{background:rgba(255,255,255,.07);color:#fff}
 nav a.ativo{background:var(--azul2);color:#fff}
-nav a .n{width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:12px;flex:none}
 nav a .badge{margin-left:auto;background:var(--laranja);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
 nav a .badge.vermelho{background:var(--vermelho)}
 .aside-foot{padding:12px 18px;font-size:12px;opacity:.75;border-top:1px solid rgba(255,255,255,.1)}
@@ -231,14 +230,14 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
   <aside id="aside">
     <div class="brand"><b>Controle de Devoluções</b><span>Recebimento ao estoque</span></div>
     <nav id="nav">
-      <a data-pg="dashboard"><span class="n">1</span>Dashboard</a>
-      <a data-pg="cadastro"><span class="n">2</span>Cadastro de Movimentos</a>
-      <a data-pg="andamento"><span class="n">3</span>Recebimento em Andamento<span class="badge" id="bdgAnd" style="display:none"></span></a>
-      <a data-pg="erros"><span class="n">4</span>Controle de Erros</a>
-      <a data-pg="produtividade"><span class="n">5</span>Produtividade</a>
-      <a data-pg="relatorios"><span class="n">6</span>Relatórios para Diretoria</a>
-      <a data-pg="historico"><span class="n">7</span>Histórico de Movimentos</a>
-      <a data-pg="config"><span class="n">8</span>Configurações</a>
+      <a data-pg="dashboard">Dashboard</a>
+      <a data-pg="cadastro">Cadastro de Movimentos</a>
+      <a data-pg="andamento">Recebimento em Andamento<span class="badge" id="bdgAnd" style="display:none"></span></a>
+      <a data-pg="erros">Controle de Erros</a>
+      <a data-pg="produtividade">Produtividade</a>
+      <a data-pg="relatorios">Relatórios para Diretoria</a>
+      <a data-pg="historico">Histórico de Movimentos</a>
+      <a data-pg="config">Configurações</a>
     </nav>
   </aside>
 
@@ -444,7 +443,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.2';
+const APP_VERSAO = '2026-12-17.3';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
