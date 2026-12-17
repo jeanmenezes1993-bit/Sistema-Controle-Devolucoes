@@ -265,6 +265,8 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
                 <li><b>Terminou?</b> Vá em <b>Recebimento em Andamento</b> e clique em <b>Finalizar</b>.</li>
                 <li><b>Já estava concluído?</b> Informe a hora inicial e a <b>hora final</b> e clique em <b>FINALIZAR RECEBIMENTO</b>.</li>
                 <li>Hora inicial em branco usa o horário de agora.</li>
+                <li>Hora final: preencha só se o recebimento já terminou.</li>
+                <li>Quantidade de produtos é opcional.</li>
                 <li>O mesmo número de movimento não pode ser cadastrado duas vezes: o sistema bloqueia.</li>
                 <li>Errou algo? Abra o movimento em <b>Histórico</b> e use <b>Editar</b> (o motivo fica registrado).</li>
               </ol></div></details>
@@ -307,9 +309,9 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
             <label><span class="req">Colaborador do recebimento</span><input id="mColab" list="dlColabs" required placeholder="Nome de quem recebe"></label>
             <!-- linha 2: tempo e quantidade -->
             <label><span class="req">Data do recebimento</span><input id="mData" type="date" required></label>
-            <label>Hora inicial<input id="mHoraIni" type="time"><small>em branco = agora</small></label>
-            <label>Hora final<input id="mHoraFim" type="time"><small>preencha só se já terminou</small></label>
-            <label>Quantidade de produtos<input id="mQtd" type="number" min="0" step="1" placeholder="0"><small>opcional</small></label>
+            <label>Hora inicial<input id="mHoraIni" type="time"></label>
+            <label>Hora final<input id="mHoraFim" type="time"></label>
+            <label>Quantidade de produtos<input id="mQtd" type="number" min="0" step="1" placeholder="0"></label>
             <!-- linha 3 -->
             <label class="full">Observações<textarea id="mObs" placeholder="Opcional"></textarea></label>
           </form>
@@ -473,7 +475,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.11';
+const APP_VERSAO = '2026-12-17.12';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
