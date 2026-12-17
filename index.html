@@ -266,7 +266,6 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
 
       <!-- 2 CADASTRO -->
       <section class="page" id="pg-cadastro">
-        <div class="page-head"><h1>Cadastro de Movimentos</h1><p>Inicie o recebimento quando começar a conferir um movimento, ou registre um movimento já concluído informando a hora final.</p></div>
         <div class="panel">
           <h3>Novo movimento</h3>
           <form class="form" id="formMov" autocomplete="off">
@@ -443,7 +442,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.3';
+const APP_VERSAO = '2026-12-17.4';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
