@@ -261,6 +261,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
       <details class="manual" data-pg="cadastro" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
               <b>Manual — Cadastro de Movimentos</b>
               <ol>
+                <li><b>Loja / PDV:</b> escolha na lista a loja de onde veio a devolução.</li>
                 <li><b>Começou a conferir?</b> Preencha número, loja e colaborador e clique em <b>INICIAR RECEBIMENTO</b>. O tempo começa a contar e o movimento vai para "Recebimento em Andamento".</li>
                 <li><b>Terminou?</b> Vá em <b>Recebimento em Andamento</b> e clique em <b>Finalizar</b>.</li>
                 <li><b>Já estava concluído?</b> Informe a hora inicial e a <b>hora final</b> e clique em <b>FINALIZAR RECEBIMENTO</b>.</li>
@@ -276,7 +277,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
                 <li>Digite o <b>número do movimento</b>. A loja é preenchida sozinha a partir do movimento.</li>
                 <li>Informe <b>quem enviou</b> o movimento ao estoque e <b>quem identificou</b> o erro.</li>
                 <li>Marque <b>uma ou mais categorias</b> de erro encontradas.</li>
-                <li>Se precisar, descreva o que aconteceu (ex.: códigos dos produtos) e clique em <b>Registrar erro</b>.</li>
+                <li>A <b>descrição complementar</b> é opcional. Se precisar, descreva o que aconteceu (ex.: códigos dos produtos) e clique em <b>Registrar erro</b>.</li>
                 <li>Um movimento pode ter vários registros de erro. Abaixo, use os filtros para ver gráficos e ranking de lojas.</li>
               </ol></div></details>
       <details class="manual" data-pg="dashboard" hidden><summary class="btn">Manual</summary><div class="manual-corpo">
@@ -365,7 +366,7 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
           <form class="form" id="formMov" autocomplete="off">
             <!-- linha 1: identificação -->
             <label><span class="req">Número do movimento</span><input id="mNumero" required placeholder="Ex.: 10101010"></label>
-            <label class="meia">Loja / PDV<select id="mLoja" class="sel-loja"></select><small>de onde veio a devolução</small></label>
+            <label class="meia">Loja / PDV<select id="mLoja" class="sel-loja"></select></label>
             <label><span class="req">Colaborador do recebimento</span><input id="mColab" list="dlColabs" required placeholder="Nome de quem recebe"></label>
             <!-- linha 2: tempo e quantidade -->
             <label><span class="req">Data do recebimento</span><input id="mData" type="date" required></label>
@@ -403,10 +404,10 @@ table.tab td.num,table.tab th.num{text-align:right;white-space:nowrap}
             <label><span class="req">Número do movimento</span><input id="eNumero" list="dlMovs" required></label>
             <label><span class="req">Data da identificação</span><input id="eData" type="date" required></label>
             <label class="meia"><span class="req">Colaborador que enviou o movimento ao estoque</span><input id="eColabEnvio" list="dlEnvios" required></label>
-            <label class="meia">Loja / PDV<select id="eLoja" class="sel-loja"></select><small>preenchida pelo movimento</small></label>
+            <label class="meia">Loja / PDV<select id="eLoja" class="sel-loja"></select></label>
             <label class="meia"><span class="req">Responsável pela identificação</span><input id="eResp" list="dlColabs" required></label>
-            <label class="full"><span class="req">Tipo de erro identificado</span><small>marque uma ou mais categorias</small><div class="check-grid" id="eTipos"></div></label>
-            <label class="full">Descrição complementar <small>opcional</small><textarea id="eDesc"></textarea></label>
+            <label class="full"><span class="req">Tipo de erro identificado</span><div class="check-grid" id="eTipos"></div></label>
+            <label class="full">Descrição complementar<textarea id="eDesc"></textarea></label>
           </form>
           <div id="eMovInfo"></div>
           <div class="btns"><button class="btn vermelho grande" id="btnSalvarErro">Registrar erro</button><button class="btn" id="btnLimparErro" type="button">Limpar</button></div>
@@ -530,7 +531,7 @@ const CONFIG = {
   SCHEMA: 'devolucoes',
   DOMINIO_LOGIN: 'estoque.local'   // "estoque" vira estoque@estoque.local
 };
-const APP_VERSAO = '2026-12-17.13';
+const APP_VERSAO = '2026-12-17.14';
 const T = {mov:'movimentos', erro:'erros', audit:'auditoria', rel:'relatorios', cfg:'config'};
 const NUVEM = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const CATEGORIAS_PADRAO = ['Embalagem amassada','Embalagem rasgada','Código de barras trocado','Acessório danificado'];
